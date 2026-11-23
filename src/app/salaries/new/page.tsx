@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import ActionForm from "@/components/ActionForm";
+import { Card, Field, Select } from "@/components/ui";
+import { createSalary } from "@/app/actions/salaries";
+import { requireUser } from "@/lib/auth";
+import { listHospitalOptions } from "@/lib/queries";
+import { HOSPITAL_TYPES, INCENTIVE_TYPES, PROFESSIONS, REGIONS } from "@/lib/constants";
+
+export const metadata: Metadata = { title: "연봉 등록" };
+
+export default async function NewSalaryPage({ searchParams }: { searchParams: Promise<{ hospital?: string }> }) {
+  const user = await requireUser("/salaries/new");
+  const hospitals = listHospitalOptions();
+  const preselect = (await searchParams).hospital ?? "";
+  const thisYear = new Date().getFullYear();
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <h1 className="mb-1 text-2xl font-bold">연봉·처우 등록</h1>
+      <p className="mb-5 text-sm text-slate-500">
+        익명으로 저장되며, 등록하면 모든 연봉·리뷰 정보를 열람할 수 있어요.
+      </p>
+      <Card>
+        <ActionForm action={createSalary} submitLabel="등록하기">
+          <Field label="병원 (선택)" hint="목록에 없으면 비워두고 아래에 지역/유형을 선택하세요.">
+            <select name="hospital_id" defaultValue={preselect} className="input">
+              <option value="">병원 선택 안 함</option>
+              {hospitals.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name} ({h.region})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="지역" hint="병원을 선택하면 자동 적용">
+              <Select name="region" options={REGIONS} placeholder="선택" defaultValue={user.region} />
+            </Field>
+            <Field label="병원 유형" hint="병원을 선택하면 자동 적용">
+              <Select name="hospital_type" options={HOSPITAL_TYPES} placeholder="선택" />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Field label="직종">
+              <Select name="profession" options={PROFESSIONS} defaultValue={user.profession} required />
+            </Field>
+            <Field label="경력(년)">
+              <input name="career_years" type="number" min={0} max={50} defaultValue={user.career_years} required className="input" />
+            </Field>
+            <Field label="기준 연도">
+              <input name="base_year" type="number" min={thisYear - 5} max={thisYear} defaultValue={thisYear} required className="input" />
+            </Field>
+          </div>
+          <Field label="연봉 (세전, 만원)" hint="인센티브 포함 연간 총액. 예) 3800">
+            <input name="annual_salary" type="number" min={1000} max={30000} required className="input" placeholder="3800" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="인센티브 방식">
+              <Select name="incentive_type" options={INCENTIVE_TYPES} required defaultValue="없음" />
+            </Field>
+            <Field label="도수 건당 수당 (원)" hint="'도수 건당'인 경우만">
+              <input name="per_case_incentive" type="number" min={0} max={200000} className="input" placeholder="예) 10000" />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="주 근무시간 (선택)">
+              <input name="weekly_hours" type="number" min={1} max={100} className="input" placeholder="예) 44" />
+            </Field>
+            <Field label="일 평균 담당 환자 (선택)">
+              <input name="daily_patients" type="number" min={0} max={300} className="input" placeholder="예) 20" />
+            </Field>
+          </div>
+          <Field label="복지 (선택)" hint="식대, 교육비 지원, 토요일 격주 근무 등">
+            <textarea name="benefits" maxLength={500} className="input min-h-20" />
+          </Field>
+        </ActionForm>
+      </Card>
+    </div>
+  );
+}
