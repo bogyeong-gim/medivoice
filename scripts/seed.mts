@@ -43,9 +43,20 @@ const hospitalIds = hospitals.map((h) => Number(insertHospital.run(...h).lastIns
 
 const insertReview = db.prepare(
   `INSERT INTO reviews (hospital_id, user_id, profession, status, rating_overall, rating_pay, rating_worklife,
-                        rating_culture, rating_growth, rating_management, title, pros, cons, advice)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        rating_culture, rating_growth, rating_management, title, pros, cons, advice,
+                        recommend, leave_usage, parental_leave, overtime, show_profession)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
+// [추천(1/0), 연차·휴가 사용, 육아휴직·출산휴가, 퇴근 시간, 직종 공개(1/0)] — 값은 src/lib/constants.ts의 POLICY_FIELDS와 같아야 한다.
+type Extra = [number, string, string, string, number];
+const reviewExtras: Extra[] = [
+  [1, "눈치 보며 사용", "모름", "대부분 정시 퇴근", 1],
+  [0, "눈치 보며 사용", "제도만 있고 쓴 사람 없음", "연장 잦음 (수당 없음)", 1],
+  [1, "자유롭게 사용", "쓴 사람 있음", "대부분 정시 퇴근", 1],
+  [1, "자유롭게 사용", "쓴 사람 있음", "연장 잦음 (수당 지급)", 1],
+  [1, "자유롭게 사용", "쓴 사람 있음", "연장 잦음 (수당 지급)", 1],
+  [0, "눈치 보며 사용", "모름", "연장 잦음 (수당 없음)", 0],
+];
 const reviews: [number, number, string, number[], string, string, string, string | null][] = [
   [0, 1, "재직 중", [4, 4, 3, 4, 4, 3], "도수 인센티브는 확실한데 토요일 근무가 힘들어요",
     "도수치료 건당 인센티브가 명확하게 정산되고, 선배들이 테크닉 교육을 잘 해줍니다. 장비도 최신이에요.",
@@ -69,9 +80,9 @@ const reviews: [number, number, string, number[], string, string, string, string
     "실장급과 직원 간의 소통이 거의 없고, 퇴사율이 높아서 인수인계가 제대로 안 됩니다. 연차 사용이 눈치 보입니다.",
     "직원 의견을 들을 수 있는 정기적인 자리를 만들어 주세요."],
 ];
-for (const [h, u, status, r, title, pros, cons, advice] of reviews) {
-  insertReview.run(hospitalIds[h], userIds[u], users[u][1], status, ...r, title, pros, cons, advice);
-}
+reviews.forEach(([h, u, status, r, title, pros, cons, advice], i) => {
+  insertReview.run(hospitalIds[h], userIds[u], users[u][1], status, ...r, title, pros, cons, advice, ...reviewExtras[i]);
+});
 
 const insertSalary = db.prepare(
   `INSERT INTO salaries (hospital_id, user_id, profession, career_years, region, hospital_type, annual_salary,

@@ -20,6 +20,13 @@ export function formatDate(s: string) {
     .replace(/\.$/, "");
 }
 
+/** 리뷰 작성 시점으로 작성자를 짐작하지 못하도록 월 단위까지만 보여준다. → "2026년 12월" */
+export function formatMonth(s: string) {
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long" }).format(
+    parseDbDate(s),
+  );
+}
+
 /** 만원 단위 정수 → "3,850만원" */
 export function manwon(n: number | null | undefined) {
   return n == null ? "-" : `${n.toLocaleString("ko-KR")}만원`;

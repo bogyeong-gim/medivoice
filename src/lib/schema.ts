@@ -51,6 +51,11 @@ CREATE TABLE IF NOT EXISTS reviews (
   pros TEXT NOT NULL,
   cons TEXT NOT NULL,
   advice TEXT,
+  recommend INTEGER,
+  leave_usage TEXT,
+  parental_leave TEXT,
+  overtime TEXT,
+  show_profession INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_reviews_hospital ON reviews(hospital_id);
@@ -105,9 +110,31 @@ export function defaultDbPath() {
   return process.env.DB_PATH ?? path.join(process.cwd(), "data", "medivoice.db");
 }
 
+/**
+ * 처음 스키마 이후에 추가된 컬럼. CREATE TABLE IF NOT EXISTS는 이미 있는 테이블을 바꾸지 않으므로
+ * 기존 DB에는 ALTER TABLE로 붙인다. 새 DB는 위 SCHEMA에 이미 포함되어 있다.
+ */
+const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
+  ["reviews", "recommend", "recommend INTEGER"],
+  ["reviews", "leave_usage", "leave_usage TEXT"],
+  ["reviews", "parental_leave", "parental_leave TEXT"],
+  ["reviews", "overtime", "overtime TEXT"],
+  ["reviews", "show_profession", "show_profession INTEGER NOT NULL DEFAULT 1"],
+];
+
+function migrate(db: DatabaseSync) {
+  for (const [table, column, ddl] of ADDED_COLUMNS) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  }
+}
+
 export function openDb(dbPath = defaultDbPath()): DatabaseSync {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
+  // next build는 여러 워커가 동시에 DB를 열기 때문에, 잠겨 있으면 바로 실패하지 않고 잠시 기다린다.
+  db.exec("PRAGMA busy_timeout = 5000;");
   db.exec(SCHEMA);
+  migrate(db);
   return db;
 }

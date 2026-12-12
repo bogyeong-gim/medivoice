@@ -2,9 +2,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, Card, Empty, LockedNotice, SectionTitle, Select } from "@/components/ui";
 import { getCurrentUser, hasContributed } from "@/lib/auth";
-import { CAREER_BANDS, listSalaries, salaryStat } from "@/lib/queries";
-import { HOSPITAL_TYPES, PROFESSIONS, REGIONS } from "@/lib/constants";
-import { careerLabel, manwon, won } from "@/lib/format";
+import { listSalaries, salaryStat } from "@/lib/queries";
+import { CAREER_BANDS, careerBand, HOSPITAL_TYPES, PROFESSIONS, REGIONS } from "@/lib/constants";
+import { manwon, won } from "@/lib/format";
 
 export const metadata: Metadata = { title: "연봉·처우" };
 
@@ -125,7 +125,7 @@ export default async function SalariesPage({ searchParams }: { searchParams: Pro
                     {rows.slice(0, 100).map((s) => (
                       <tr key={s.id} className="border-b border-slate-50 align-top">
                         <td className="py-2">{s.profession}</td>
-                        <td>{careerLabel(s.career_years)}</td>
+                        <td>{careerBand(s.career_years)}</td>
                         <td>
                           {s.hospital_id ? (
                             <Link href={`/hospitals/${s.hospital_id}`} className="text-teal-700 hover:underline">
@@ -160,6 +160,7 @@ export default async function SalariesPage({ searchParams }: { searchParams: Pro
       )}
       <p className="text-xs text-slate-400">
         <Badge>안내</Badge> 사용자가 직접 입력한 정보로, 실제와 다를 수 있습니다. 5건 미만인 구간은 참고용으로만 봐주세요.
+        등록자를 알아볼 수 없도록 경력은 구간으로만 표시합니다.
       </p>
     </div>
   );

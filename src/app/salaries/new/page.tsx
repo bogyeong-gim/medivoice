@@ -20,9 +20,20 @@ export default async function NewSalaryPage({ searchParams }: { searchParams: Pr
       <p className="mb-5 text-sm text-slate-500">
         익명으로 저장되며, 등록하면 모든 연봉·리뷰 정보를 열람할 수 있어요.
       </p>
+      <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+        <p className="font-semibold">이렇게 공개돼요</p>
+        <p className="mt-1 text-teal-800">
+          직종 · 경력 구간(예: 3~5년) · 연봉 · 근무 조건만 보여요. 닉네임과 정확한 연차는 공개되지 않아요.
+        </p>
+        <p className="mt-2 font-semibold">병원이 알게 될까 걱정된다면</p>
+        <p className="mt-1 text-teal-800">
+          근로계약서에 급여 비공개 조항이 있거나 이 병원에 같은 직종이 혼자라면, 병원을 선택하지 말고 지역·유형만
+          입력하세요. 병원과 연결되지 않고 지역·직종별 통계에만 반영돼요.
+        </p>
+      </div>
       <Card>
         <ActionForm action={createSalary} submitLabel="등록하기">
-          <Field label="병원 (선택)" hint="목록에 없으면 비워두고 아래에 지역/유형을 선택하세요.">
+          <Field label="병원 (선택)" hint="목록에 없거나 병원을 밝히고 싶지 않으면 비워두고 아래에 지역/유형을 선택하세요.">
             <select name="hospital_id" defaultValue={preselect} className="input">
               <option value="">병원 선택 안 함</option>
               {hospitals.map((h) => (

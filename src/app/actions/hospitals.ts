@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { get, run } from "@/lib/db";
 import { choice, FormError, integer, text, toFormState, type FormState } from "@/lib/form";
-import { HOSPITAL_TYPES, RATING_FIELDS, REGIONS } from "@/lib/constants";
+import { findProfanity } from "@/lib/moderation";
+import { HOSPITAL_TYPES, POLICY_FIELDS, RATING_FIELDS, REGIONS, type PolicyKey } from "@/lib/constants";
 
 export async function createHospital(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser("/hospitals/new");
@@ -48,15 +49,27 @@ export async function createReview(hospitalId: number, _prev: FormState, fd: For
         RATING_FIELDS.map((f) => [f.key, integer(fd, f.key, f.label, { min: 1, max: 5 })!]),
       ),
     } as Record<string, number>;
+    const policy = Object.fromEntries(
+      POLICY_FIELDS.map((f) => [f.key, choice(fd, f.key, f.label, f.options.map((o) => o.value))]),
+    ) as Record<PolicyKey, string>;
+    const recommend = choice(fd, "recommend", "추천 여부", ["yes", "no"] as const) === "yes" ? 1 : 0;
     const title = text(fd, "title", "한줄 평", { min: 5, max: 80 });
     const pros = text(fd, "pros", "장점", { min: 20, max: 2000 });
     const cons = text(fd, "cons", "단점", { min: 20, max: 2000 });
-    const advice = text(fd, "advice", "경영진에게 한마디", { max: 1000, optional: true });
+    const advice = text(fd, "advice", "원장·경영진에게 한마디", { max: 1000, optional: true });
+    const bad = findProfanity([title, pros, cons, advice].join("\n"));
+    if (bad) {
+      throw new FormError(
+        `욕설·비하 표현(“${bad}”)이 들어 있어 등록할 수 없어요. 익명이어도 모욕적인 표현은 법적 분쟁의 빌미가 될 수 있습니다. 겪은 일을 사실 그대로 적어 주세요.`,
+      );
+    }
+    const showProfession = fd.get("hide_profession") === "on" ? 0 : 1;
 
     run(
       `INSERT INTO reviews (hospital_id, user_id, profession, status, rating_overall, rating_pay, rating_worklife,
-                            rating_culture, rating_growth, rating_management, title, pros, cons, advice)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                            rating_culture, rating_growth, rating_management, title, pros, cons, advice,
+                            recommend, leave_usage, parental_leave, overtime, show_profession)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       hospitalId,
       user.id,
       user.profession,
@@ -71,6 +84,11 @@ export async function createReview(hospitalId: number, _prev: FormState, fd: For
       pros,
       cons,
       advice || null,
+      recommend,
+      policy.leave_usage,
+      policy.parental_leave,
+      policy.overtime,
+      showProfession,
     );
   } catch (e) {
     return toFormState(e);

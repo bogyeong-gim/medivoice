@@ -50,8 +50,68 @@ export const RATING_FIELDS = [
   { key: "rating_worklife", label: "워라밸" },
   { key: "rating_culture", label: "조직문화" },
   { key: "rating_growth", label: "교육·성장" },
-  { key: "rating_management", label: "경영진" },
+  { key: "rating_management", label: "원장·경영진" },
 ] as const;
+
+/** good: 긍정, warn: 주의, bad: 부정, unknown: 모름 */
+export type PolicyTone = "good" | "warn" | "bad" | "unknown";
+
+/**
+ * 근무 제도 체크. 면접에서 묻기 어려워 입사 전에 알기 힘든 것들을 리뷰 작성자가 객관식으로 답한다.
+ * 값(value)은 DB에 그대로 저장되므로 바꿀 때는 기존 데이터도 함께 옮겨야 한다.
+ */
+export const POLICY_FIELDS = [
+  {
+    key: "leave_usage",
+    label: "연차·휴가 사용",
+    question: "연차·휴가를 원할 때 쓸 수 있었나요?",
+    options: [
+      { value: "자유롭게 사용", tone: "good" },
+      { value: "눈치 보며 사용", tone: "warn" },
+      { value: "사실상 못 씀", tone: "bad" },
+    ],
+  },
+  {
+    key: "parental_leave",
+    label: "육아휴직·출산휴가",
+    question: "육아휴직·출산휴가를 실제로 쓴 사람이 있었나요?",
+    options: [
+      { value: "쓴 사람 있음", tone: "good" },
+      { value: "제도만 있고 쓴 사람 없음", tone: "warn" },
+      { value: "쓰면 불이익·퇴사 압박", tone: "bad" },
+      { value: "모름", tone: "unknown" },
+    ],
+  },
+  {
+    key: "overtime",
+    label: "퇴근 시간",
+    question: "정해진 시간에 퇴근할 수 있었나요?",
+    options: [
+      { value: "대부분 정시 퇴근", tone: "good" },
+      { value: "연장 잦음 (수당 지급)", tone: "warn" },
+      { value: "연장 잦음 (수당 없음)", tone: "bad" },
+    ],
+  },
+] as const satisfies readonly {
+  key: string;
+  label: string;
+  question: string;
+  options: readonly { value: string; tone: PolicyTone }[];
+}[];
+
+export type PolicyKey = (typeof POLICY_FIELDS)[number]["key"];
+
+/** 연봉은 정확한 연차 대신 구간으로만 보여준다 (작성자 특정 방지). */
+export const CAREER_BANDS = [
+  { label: "신입~2년", min: 0, max: 2 },
+  { label: "3~5년", min: 3, max: 5 },
+  { label: "6~9년", min: 6, max: 9 },
+  { label: "10년 이상", min: 10, max: 99 },
+] as const;
+
+export function careerBand(years: number) {
+  return CAREER_BANDS.find((b) => years >= b.min && years <= b.max)?.label ?? `${years}년`;
+}
 
 export const BOARDS = [
   { slug: "free", name: "자유", desc: "직종 상관없이 자유롭게" },

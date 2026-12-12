@@ -54,7 +54,8 @@
 - `users` (id, nickname, password_hash, profession, career_years, region, is_admin, created_at)
 - `sessions` (token_hash, user_id, expires_at)
 - `hospitals` (id, name, type, region, address, created_by, created_at)
-- `reviews` (hospital_id, user_id, profession, status 재직/퇴사, 별점 6종, title, pros, cons, advice)
+- `reviews` (hospital_id, user_id, profession, status 재직/퇴사, 별점 6종, title, pros, cons, advice,
+  recommend 추천 여부, leave_usage 연차 사용, parental_leave 육아휴직, overtime 퇴근·연장수당, show_profession 직종 공개)
 - `salaries` (hospital_id?, user_id, profession, career_years, region, hospital_type, annual_salary(만원),
   incentive_type, per_case_incentive(원), weekly_hours, daily_patients, benefits, base_year)
 - `posts` (board, user_id, title, body, views) / `comments` / `post_likes`
@@ -75,7 +76,24 @@
 - 개인정보: 최소 수집, 면허 인증 이미지는 승인 후 즉시 파기(2단계)
 - 의료광고·환자 정보(개인정보·의료정보) 게시 금지 규정
 
-## 8. 실행 방법
+## 8. 사용자 인터뷰 반영 (2026-12)
+
+현직 물리치료사 서면 인터뷰 1건에서 확인한 내용과 반영 사항. 응답자 익명 보장을 위해 원문과 신상 정보는 저장소에 두지 않는다.
+
+| 인터뷰에서 확인한 것 | 반영 |
+|---|---|
+| 지원 전 가장 알고 싶은 것은 연봉·복지와 **병원 평판**. "하나만 미리 안다면 평판" | 리뷰에 **추천 여부** 추가 → 병원 상세·목록에 추천율 표시 |
+| **육아휴직**은 면접에서 물으면 인상이 나빠질까 봐 묻지 못했고, 끝내 알아내지 못함 | 리뷰에 **근무 제도 체크**(연차 사용, 육아휴직·출산휴가, 퇴근·연장수당) 객관식 추가 → 병원 상세에 응답 분포 공개 |
+| 입사 후 후회: **휴가 사용을 못 하게 유도**, 원장의 태도 | 근무 제도 체크의 '연차 사용' 항목, 평가 항목 '경영진' → '원장·경영진' |
+| 이직 사유: 부당한 노동, 낮은 복지 | '퇴근 시간' 항목에서 연장근무 수당 유무를 구분 |
+| 후기를 남기지 않은 이유이자 가장 큰 걱정: **병원의 고소** | 리뷰 작성일 월 단위 표시, **직종 숨기기**, 작성 화면에 '작성자를 지키는 리뷰 작성법', 욕설·비하 표현 등록 차단, 이용 규칙에 작성자 보호 설명 |
+| 연봉 공유는 '조건부': 근로계약서의 **급여 비공개 조항**, 완전한 익명이면 올리겠다 | 연봉의 경력을 구간으로만 표시, 등록 화면에 공개 범위와 '병원 미지정 등록' 안내 |
+| 구직 경로는 메디잡·사람인, 메디잡에는 직장 후기가 없어 아쉬움 | 병원 검색이 띄어쓰기를 무시하고 주소(동네)로도 검색, 홈 문구를 '공고에서 본 병원 확인' 중심으로 |
+| 면허증 본인 인증: "괜찮다" | 2단계 면허 인증 계획 유지 (수용성 확인) |
+
+다음 인터뷰에서 확인할 것: 근무 제도 체크 항목이 충분한지(4대보험·근로계약서 작성 여부 등), 월 단위 날짜·직종 숨기기로 고소 걱정이 줄어드는지, 신고·임시조치 절차 안내가 필요한지.
+
+## 9. 실행 방법
 
 ```bash
 npm install

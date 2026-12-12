@@ -30,7 +30,7 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
 
       <Card>
         <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-          <input name="q" defaultValue={q} placeholder="병원 이름" className="input" />
+          <input name="q" defaultValue={q} placeholder="병원 이름 또는 동네 (예: 강남구)" className="input" />
           <Select name="region" options={REGIONS} placeholder="전체 지역" defaultValue={region} />
           <Select name="type" options={HOSPITAL_TYPES} placeholder="전체 유형" defaultValue={type} />
           <button className="btn-primary">검색</button>
@@ -68,6 +68,7 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
                 <div className="mt-3 flex gap-2">
                   <Badge>리뷰 {h.review_count}</Badge>
                   <Badge tone="teal">연봉 {h.salary_count}</Badge>
+                  {h.recommend_rate != null && <Badge>추천 {Math.round(h.recommend_rate * 100)}%</Badge>}
                 </div>
               </Link>
             </li>

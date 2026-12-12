@@ -2,15 +2,32 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Badge, Card, Empty, LockedNotice, SectionTitle, Stars } from "@/components/ui";
+import { PolicyBar, PolicyChip } from "@/components/Policy";
 import { getCurrentUser, hasContributed } from "@/lib/auth";
-import { getHospital, getRatingSummary, hasReviewed, listHospitalSalaries, listReviews } from "@/lib/queries";
-import { careerLabel, formatDate, manwon, rating, won } from "@/lib/format";
-import { RATING_FIELDS } from "@/lib/constants";
+import {
+  getHospital,
+  getPolicySummary,
+  getRatingSummary,
+  hasReviewed,
+  listHospitalSalaries,
+  listReviews,
+  type Review,
+} from "@/lib/queries";
+import { formatMonth, manwon, rating, won } from "@/lib/format";
+import { careerBand, POLICY_FIELDS, RATING_FIELDS } from "@/lib/constants";
 
 type Props = { params: Promise<{ id: string }> };
 
 /** 기여하지 않은 사용자에게 공개하는 리뷰 수 */
 const FREE_REVIEWS = 1;
+
+/** 리뷰 한 건의 근무 제도 응답 (기능 추가 전 리뷰는 비어 있다) */
+function reviewPolicies(r: Review) {
+  return POLICY_FIELDS.flatMap((f) => {
+    const opt = f.options.find((o) => o.value === r[f.key]);
+    return opt ? [{ label: f.label, value: opt.value, tone: opt.tone }] : [];
+  });
+}
 
 function parseId(raw: string) {
   const id = Number(raw);
@@ -32,6 +49,7 @@ export default async function HospitalPage({ params }: Props) {
   const unlocked = user ? hasContributed(user.id) : false;
   const reviewed = user ? hasReviewed(hospital.id, user.id) : false;
   const summary = getRatingSummary(hospital.id);
+  const policies = getPolicySummary(hospital.id);
   const reviews = listReviews(hospital.id);
   const salaries = listHospitalSalaries(hospital.id);
   const visibleReviews = unlocked ? reviews : reviews.slice(0, FREE_REVIEWS);
@@ -76,6 +94,14 @@ export default async function HospitalPage({ params }: Props) {
             <p className="text-4xl font-extrabold">{rating(summary.overall)}</p>
             <Stars value={summary.overall} size="lg" />
             <p className="mt-1 text-xs text-slate-500">리뷰 {summary.count}개</p>
+            {summary.recommend_rate != null && (
+              <p className="mt-2 text-sm">
+                <b>추천 {Math.round(summary.recommend_rate * 100)}%</b>{" "}
+                <span className="text-xs text-slate-500">
+                  ({summary.recommend_count}명 중 {Math.round(summary.recommend_rate * summary.recommend_count)}명)
+                </span>
+              </p>
+            )}
           </div>
           <ul className="space-y-2">
             {subRatings.map((r) => (
@@ -91,6 +117,18 @@ export default async function HospitalPage({ params }: Props) {
               </li>
             ))}
           </ul>
+        </div>
+      </Card>
+
+      <Card>
+        <SectionTitle title="근무 제도" />
+        <p className="-mt-2 mb-4 text-sm text-slate-500">
+          면접에서 묻기 어려운 것들, 이 병원에서 일해본 사람들의 응답이에요.
+        </p>
+        <div className="grid gap-5 sm:grid-cols-3">
+          {policies.map((p) => (
+            <PolicyBar key={p.key} item={p} />
+          ))}
         </div>
       </Card>
 
@@ -117,7 +155,7 @@ export default async function HospitalPage({ params }: Props) {
                   {salaries.map((s) => (
                     <tr key={s.id} className="border-b border-slate-50">
                       <td className="py-2">{s.profession}</td>
-                      <td>{careerLabel(s.career_years)}</td>
+                      <td>{careerBand(s.career_years)}</td>
                       <td className="font-semibold">{manwon(s.annual_salary)}</td>
                       <td>
                         {s.incentive_type}
@@ -148,16 +186,28 @@ export default async function HospitalPage({ params }: Props) {
           </Empty>
         ) : (
           <div className="space-y-3">
-            {visibleReviews.map((r) => (
+            {visibleReviews.map((r) => {
+              const answers = reviewPolicies(r);
+              return (
               <Card key={r.id}>
                 <div className="flex flex-wrap items-center gap-2">
                   <Stars value={r.rating_overall} />
                   <span className="font-semibold">{r.rating_overall.toFixed(1)}</span>
                   <Badge>{r.profession}</Badge>
                   <Badge tone={r.status === "재직 중" ? "teal" : "slate"}>{r.status}</Badge>
-                  <span className="ml-auto text-xs text-slate-400">{formatDate(r.created_at)}</span>
+                  {r.recommend != null && (
+                    <Badge tone={r.recommend ? "teal" : "amber"}>{r.recommend ? "추천" : "비추천"}</Badge>
+                  )}
+                  <span className="ml-auto text-xs text-slate-400">{formatMonth(r.created_at)}</span>
                 </div>
                 <h3 className="mt-3 font-bold text-slate-900">“{r.title}”</h3>
+                {answers.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {answers.map((a) => (
+                      <PolicyChip key={a.label} {...a} />
+                    ))}
+                  </div>
+                )}
                 <dl className="mt-3 space-y-3 text-sm">
                   <div>
                     <dt className="font-semibold text-teal-700">장점</dt>
@@ -169,13 +219,14 @@ export default async function HospitalPage({ params }: Props) {
                   </div>
                   {r.advice && (
                     <div>
-                      <dt className="font-semibold text-slate-600">경영진에게 한마디</dt>
+                      <dt className="font-semibold text-slate-600">원장·경영진에게 한마디</dt>
                       <dd className="whitespace-pre-wrap text-slate-700">{r.advice}</dd>
                     </div>
                   )}
                 </dl>
               </Card>
-            ))}
+              );
+            })}
             {lockedReviews.length > 0 && (
               <>
                 <ul className="space-y-2">

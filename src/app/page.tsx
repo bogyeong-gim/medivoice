@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge, Card, Empty, SectionTitle, Stars } from "@/components/ui";
 import { PostList } from "@/components/PostList";
 import { hotPosts, recentReviews, salaryByProfession } from "@/lib/queries";
-import { manwon, timeAgo } from "@/lib/format";
+import { formatMonth, manwon } from "@/lib/format";
 
 export default function Home() {
   const posts = hotPosts(8);
@@ -19,12 +19,13 @@ export default function Home() {
           의료인끼리 익명으로 나눠요
         </h1>
         <p className="mt-3 max-w-xl text-sm text-teal-50">
-          도수 건당 인센티브, 주말 근무, 환자 수까지. 일반 기업 리뷰 사이트에는 없는 병원 처우 정보를 직접 확인하세요.
+          연차는 눈치 안 보고 쓸 수 있는지, 육아휴직 쓴 사람은 있는지, 퇴근은 제때 하는지. 면접에서 묻기 어려운 것들을
+          먼저 일해본 의료인에게 확인하세요.
         </p>
         <form action="/hospitals" className="mt-6 flex max-w-lg gap-2">
           <input
             name="q"
-            placeholder="병원 이름으로 검색"
+            placeholder="채용공고에서 본 병원 이름으로 검색"
             className="w-full rounded-lg border-0 px-4 py-2.5 text-sm text-slate-900 outline-none ring-2 ring-transparent focus:ring-teal-200"
           />
           <button className="shrink-0 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800">
@@ -54,7 +55,7 @@ export default function Home() {
                     </div>
                     <p className="mt-1 line-clamp-1 text-sm text-slate-700">“{r.title}”</p>
                     <p className="mt-1 text-xs text-slate-400">
-                      {r.profession} · {r.status} · {timeAgo(r.created_at)}
+                      {r.profession} · {r.status} · {formatMonth(r.created_at)}
                     </p>
                   </Link>
                 </li>

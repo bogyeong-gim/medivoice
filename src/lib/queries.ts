@@ -1,5 +1,6 @@
 import "server-only";
 import { all, get } from "./db";
+import { POLICY_FIELDS, type PolicyKey, type PolicyTone } from "./constants";
 
 // ---------- 병원 ----------
 
@@ -11,14 +12,17 @@ export type HospitalListItem = {
   review_count: number;
   salary_count: number;
   avg_rating: number | null;
+  recommend_rate: number | null;
 };
 
 export function searchHospitals(f: { q?: string; region?: string; type?: string }, limit = 50) {
   const where: string[] = [];
   const params: (string | number)[] = [];
-  if (f.q) {
-    where.push("h.name LIKE ?");
-    params.push(`%${f.q}%`);
+  // 채용공고의 병원 이름은 띄어쓰기가 제각각이라 공백을 무시하고, 동네(주소)로도 찾을 수 있게 한다.
+  const q = f.q?.replace(/\s+/g, "");
+  if (q) {
+    where.push("(REPLACE(h.name, ' ', '') LIKE ? OR REPLACE(IFNULL(h.address, ''), ' ', '') LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`);
   }
   if (f.region) {
     where.push("h.region = ?");
@@ -32,7 +36,8 @@ export function searchHospitals(f: { q?: string; region?: string; type?: string 
     `SELECT h.id, h.name, h.type, h.region,
             (SELECT COUNT(*) FROM reviews r WHERE r.hospital_id = h.id) AS review_count,
             (SELECT COUNT(*) FROM salaries s WHERE s.hospital_id = h.id) AS salary_count,
-            (SELECT AVG(rating_overall) FROM reviews r WHERE r.hospital_id = h.id) AS avg_rating
+            (SELECT AVG(rating_overall) FROM reviews r WHERE r.hospital_id = h.id) AS avg_rating,
+            (SELECT AVG(recommend) FROM reviews r WHERE r.hospital_id = h.id) AS recommend_rate
        FROM hospitals h
       ${where.length ? "WHERE " + where.join(" AND ") : ""}
       ORDER BY review_count DESC, h.name
@@ -60,23 +65,51 @@ export type RatingSummary = {
   culture: number | null;
   growth: number | null;
   management: number | null;
+  /** 추천 응답 중 '추천'의 비율 (0~1). 응답이 없으면 null */
+  recommend_rate: number | null;
+  recommend_count: number;
 };
 
 export function getRatingSummary(hospitalId: number) {
   return get<RatingSummary>(
     `SELECT COUNT(*) AS count, AVG(rating_overall) AS overall, AVG(rating_pay) AS pay,
             AVG(rating_worklife) AS worklife, AVG(rating_culture) AS culture,
-            AVG(rating_growth) AS growth, AVG(rating_management) AS management
+            AVG(rating_growth) AS growth, AVG(rating_management) AS management,
+            AVG(recommend) AS recommend_rate, COUNT(recommend) AS recommend_count
        FROM reviews WHERE hospital_id = ?`,
     hospitalId,
   )!;
 }
 
+export type PolicyDistribution = {
+  key: PolicyKey;
+  label: string;
+  total: number;
+  counts: { value: string; tone: PolicyTone; count: number }[];
+};
+
+/** 근무 제도 체크 응답 분포. 기능 추가 전에 작성된 리뷰(NULL)는 세지 않는다. */
+export function getPolicySummary(hospitalId: number): PolicyDistribution[] {
+  const rows = all<Record<PolicyKey, string | null>>(
+    "SELECT leave_usage, parental_leave, overtime FROM reviews WHERE hospital_id = ?",
+    hospitalId,
+  );
+  return POLICY_FIELDS.map((f) => {
+    const counts = f.options.map((o) => ({ ...o, count: rows.filter((r) => r[f.key] === o.value).length }));
+    return { key: f.key, label: f.label, total: counts.reduce((sum, c) => sum + c.count, 0), counts };
+  });
+}
+
 export type Review = {
   id: number;
+  /** 작성자가 직종을 숨겼으면 '직종 비공개' */
   profession: string;
   status: string;
   rating_overall: number;
+  recommend: number | null;
+  leave_usage: string | null;
+  parental_leave: string | null;
+  overtime: string | null;
   title: string;
   pros: string;
   cons: string;
@@ -84,10 +117,15 @@ export type Review = {
   created_at: string;
 };
 
+// 숨긴 직종은 SQL에서 가려서 화면 쪽 코드로 원래 값이 넘어가지 않게 한다.
+const REVIEW_COLUMNS = `
+  r.id, CASE WHEN r.show_profession = 1 THEN r.profession ELSE '직종 비공개' END AS profession,
+  r.status, r.rating_overall, r.recommend, r.leave_usage, r.parental_leave, r.overtime,
+  r.title, r.pros, r.cons, r.advice, r.created_at`;
+
 export function listReviews(hospitalId: number) {
   return all<Review>(
-    `SELECT id, profession, status, rating_overall, title, pros, cons, advice, created_at
-       FROM reviews WHERE hospital_id = ? ORDER BY id DESC`,
+    `SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE r.hospital_id = ? ORDER BY r.id DESC`,
     hospitalId,
   );
 }
@@ -98,8 +136,7 @@ export function hasReviewed(hospitalId: number, userId: number) {
 
 export function recentReviews(limit = 5) {
   return all<Review & { hospital_id: number; hospital_name: string }>(
-    `SELECT r.id, r.profession, r.status, r.rating_overall, r.title, r.pros, r.cons, r.advice, r.created_at,
-            h.id AS hospital_id, h.name AS hospital_name
+    `SELECT ${REVIEW_COLUMNS}, h.id AS hospital_id, h.name AS hospital_name
        FROM reviews r JOIN hospitals h ON h.id = r.hospital_id
       ORDER BY r.id DESC LIMIT ?`,
     limit,
@@ -155,13 +192,6 @@ export function listSalaries(f: { profession?: string; region?: string; hospital
 export function listHospitalSalaries(hospitalId: number) {
   return all<SalaryRow>(`${SALARY_SELECT} WHERE s.hospital_id = ? ORDER BY s.career_years`, hospitalId);
 }
-
-export const CAREER_BANDS = [
-  { label: "신입~2년", min: 0, max: 2 },
-  { label: "3~5년", min: 3, max: 5 },
-  { label: "6~9년", min: 6, max: 9 },
-  { label: "10년 이상", min: 10, max: 99 },
-] as const;
 
 export type SalaryStat = { count: number; avg: number; median: number; min: number; max: number };
 

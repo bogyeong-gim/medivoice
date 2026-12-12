@@ -73,6 +73,34 @@ export function StarInput({ name, label }: { name: string; label: string }) {
   );
 }
 
+/** JS 없이 동작하는 단일 선택 (버튼 모양 라디오) */
+export function ChoiceInput({
+  name,
+  label,
+  options,
+}: {
+  name: string;
+  label: string;
+  options: readonly { value: string; label?: string }[];
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium text-slate-700">{label}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600 hover:border-teal-400 has-checked:border-teal-600 has-checked:bg-teal-600 has-checked:text-white has-focus-visible:ring-2 has-focus-visible:ring-teal-300"
+          >
+            <input type="radio" name={name} value={o.value} required className="sr-only" />
+            {o.label ?? o.value}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`rounded-2xl border border-slate-200 bg-white p-5 ${className}`}>{children}</section>;
 }
@@ -109,7 +137,10 @@ export function LockedNotice({ loggedIn, next }: { loggedIn: boolean; next: stri
     <div className="rounded-2xl border border-teal-200 bg-teal-50 p-5 text-center">
       <p className="font-semibold text-teal-900">🔒 리뷰 또는 연봉을 1건 등록하면 모든 정보를 볼 수 있어요</p>
       <p className="mt-1 text-sm text-teal-800">
-        메디보이스는 서로의 경험을 나누는 만큼 함께 볼 수 있는 커뮤니티입니다.
+        메디보이스는 서로의 경험을 나누는 만큼 함께 볼 수 있는 커뮤니티입니다.{" "}
+        <Link href="/guide#privacy" className="underline">
+          익명은 어떻게 지켜지나요?
+        </Link>
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         {loggedIn ? (
