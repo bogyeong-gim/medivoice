@@ -46,7 +46,7 @@
   - **회원 탈퇴**: `/me/delete`, 비밀번호 확인 후 계정·글·면허 기록 즉시 삭제
   - **보관 기한 자동 정리**: 확인 못 한 면허 사진 7일, 면허 확인을 마치지 않은 계정 30일(글이 없을 때),
     권리침해 신고자 이메일 처리 후 30일, 처리 끝난 신고·숨김 기록 1년, 운영자 작업 기록 2년.
-    서버가 한 시간에 한 번 실행, `npm run cleanup`으로도 실행
+    개발 서버는 한 시간에 한 번, Vercel에서는 하루 한 번(Vercel Cron) 실행, `npm run cleanup`으로도 실행
   - **올리기 전 개인정보 검사**: 주민등록번호는 막고, 전화번호·이메일·'김OO 실장' 같은 이름은 경고 후 확인
   - **닉네임 모아 보기 경고**: 커뮤니티 글은 닉네임이 보여 같은 사람 글을 모아 볼 수 있다는 안내
   - **일하기 좋은 곳 목록**: 병원 목록 위에 항목별(추천, 동료 분위기, 연차, 육아휴직, 정시 퇴근) 상위 3곳.
@@ -79,7 +79,9 @@
 |---|---|---|
 | 프레임워크 | Next.js 16 (App Router, Server Actions) + TypeScript | 프론트·백엔드 일체형, 배포 용이 |
 | 스타일 | Tailwind CSS v4 | 빠른 UI 개발 |
-| DB | SQLite (Node 내장 `node:sqlite`) | 설치/네이티브 빌드 불필요. 운영 시 PostgreSQL로 이전 |
+| DB | SQLite 방식 (`@libsql/client`): 개발은 로컬 파일, 운영은 Turso | Vercel 서버에는 파일을 저장할 수 없어서 인터넷 DB가 필요. SQLite와 같은 SQL을 써서 코드 변경이 적음 |
+| 파일 보관 | 면허 사진: 운영은 Vercel Blob(비공개), 개발은 로컬 폴더 | 확인이 끝나면 바로 지우는 임시 보관 |
+| 배포 | Vercel (서울 icn1), 하루 한 번 정리는 Vercel Cron | README의 '배포' 참고 |
 | 인증 | 자체 세션 (scrypt 비밀번호 해시 + DB 세션 토큰, httpOnly 쿠키) | 외부 의존성 없음 |
 
 > 참고: Next 16 기본값인 `cacheComponents`는 MVP에서 끄고(요청 시 렌더링) 운영 단계에서 캐싱 전략과 함께 도입한다.
@@ -171,6 +173,6 @@
 npm install
 npm run seed   # (선택) 예시 데이터 생성 — 가상의 병원/글, 예시 운영자 계정 포함
 npm run dev    # http://localhost:3000
-npm run admin -- <닉네임>   # 운영 서버에서 첫 운영자 지정
-npm run cleanup   # 보관 기한 지난 개인정보 정리 (서버도 한 시간에 한 번 자동 실행)
+npm run admin -- <닉네임>   # 첫 운영자 지정 (운영 DB: node --env-file=.env.turso scripts/admin.mts <닉네임>)
+npm run cleanup   # 보관 기한 지난 개인정보 정리 (개발 서버는 한 시간에 한 번, Vercel은 하루 한 번 자동 실행)
 ```

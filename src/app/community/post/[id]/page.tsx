@@ -20,7 +20,7 @@ function parseId(raw: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = parseId((await params).id);
-  const post = id ? getPost(id) : undefined;
+  const post = id ? await getPost(id) : undefined;
   return { title: post ? post.title || "숨긴 글" : "게시글" };
 }
 
@@ -28,13 +28,12 @@ export default async function PostPage({ params }: Props) {
   const id = parseId((await params).id);
   if (!id) notFound();
   // 조회수: MVP에서는 렌더링마다 1 증가 (중복 방지는 2단계)
-  if (run("UPDATE posts SET views = views + 1 WHERE id = ?", id).changes === 0) notFound();
-  const post = getPost(id)!;
-  const comments = listComments(id);
+  if ((await run("UPDATE posts SET views = views + 1 WHERE id = ?", id)).changes === 0) notFound();
+  const [post, comments] = await Promise.all([getPost(id).then((p) => p!), listComments(id)]);
   // 좋아요·댓글은 가입(면허 확인)이 끝난 회원만. 가입 중인 사람에게는 면허 확인 안내를 보여준다.
   const loggedIn = await getCurrentUser();
   const user = isMember(loggedIn) ? loggedIn : null;
-  const liked = user ? hasLiked(id, user.id) : false;
+  const liked = user ? await hasLiked(id, user.id) : false;
   const board = boardBySlug(post.board);
   const here = `/community/post/${id}`;
   const viewerOf = (authorId: number): "author" | "member" | "guest" =>

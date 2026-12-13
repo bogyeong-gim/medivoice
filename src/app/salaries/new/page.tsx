@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "연봉 등록" };
 
 export default async function NewSalaryPage({ searchParams }: { searchParams: Promise<{ hospital?: string }> }) {
   const user = await requireUser("/salaries/new");
-  const hospitals = listHospitalOptions();
+  const hospitals = await listHospitalOptions();
   const preselect = (await searchParams).hospital ?? "";
   const thisYear = new Date().getFullYear();
 

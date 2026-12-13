@@ -11,7 +11,7 @@ import { careerLabel, formatDate, parseDbDate, timeAgo } from "@/lib/format";
 
 export const metadata: Metadata = { title: "면허 확인 요청", robots: { index: false } };
 
-type Pending = ReturnType<typeof pendingLicenseChecks>[number];
+type Pending = Awaited<ReturnType<typeof pendingLicenseChecks>>[number];
 
 function RequestCard({ check }: { check: Pending }) {
   const fileUrl = `/admin/verifications/${check.id}/file`;
@@ -102,9 +102,8 @@ function RequestCard({ check }: { check: Pending }) {
 export default async function AdminVerificationsPage() {
   await requireAdmin();
   // 기한이 지났거나 확인이 끝났는데 남아 있는 사진이 있으면 이때 함께 지운다.
-  retentionNow();
-  const pending = pendingLicenseChecks();
-  const recent = recentLicenseDecisions();
+  await retentionNow();
+  const [pending, recent] = await Promise.all([pendingLicenseChecks(), recentLicenseDecisions()]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">

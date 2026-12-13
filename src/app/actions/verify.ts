@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isMember, requireAdmin, requireLogin } from "@/lib/auth";
-import { get, run, transaction } from "@/lib/db";
+import { get, transaction } from "@/lib/db";
 import { choice, FormError, text, toFormState, type FormState } from "@/lib/form";
 import { deleteLicenseFile, saveLicenseFile } from "@/lib/license";
 import { getLicenseCheck } from "@/lib/queries";
@@ -32,22 +32,25 @@ export async function submitLicense(_prev: FormState, fd: FormData): Promise<For
     const file = await saveLicenseFile(fd.get("license"));
     saved = file.fileName;
 
-    const replaced = transaction(() => {
-      const prev = get<{ id: number; file_name: string | null }>(
+    const replaced = await transaction(async (tx) => {
+      const prev = await tx.get<{ id: number; file_name: string | null }>(
         "SELECT id, file_name FROM license_checks WHERE user_id = ? AND status = 'pending'",
         user.id,
       );
       if (prev) {
-        run("UPDATE license_checks SET status = 'canceled', file_name = NULL, reviewed_at = datetime('now') WHERE id = ?", prev.id);
+        await tx.run(
+          "UPDATE license_checks SET status = 'canceled', file_name = NULL, reviewed_at = datetime('now') WHERE id = ?",
+          prev.id,
+        );
       }
-      run(
+      await tx.run(
         "INSERT INTO license_checks (user_id, profession, file_name, file_type) VALUES (?, ?, ?, ?)",
         user.id,
         profession,
         file.fileName,
         file.mime,
       );
-      run("UPDATE users SET verify_status = 'pending', profession = ? WHERE id = ?", profession, user.id);
+      await tx.run("UPDATE users SET verify_status = 'pending', profession = ? WHERE id = ?", profession, user.id);
       return prev?.file_name;
     });
     committed = true;
@@ -63,22 +66,25 @@ export async function submitLicense(_prev: FormState, fd: FormData): Promise<For
 /** 회원: 확인 중인 요청 취소. 사진을 바로 지운다. */
 export async function cancelLicense() {
   const user = await requireLogin("/verify");
-  const pending = get<{ id: number; file_name: string | null }>(
+  const pending = await get<{ id: number; file_name: string | null }>(
     "SELECT id, file_name FROM license_checks WHERE user_id = ? AND status = 'pending'",
     user.id,
   );
   if (pending) {
-    transaction(() => {
-      run("UPDATE license_checks SET status = 'canceled', file_name = NULL, reviewed_at = datetime('now') WHERE id = ?", pending.id);
-      run("UPDATE users SET verify_status = 'unverified' WHERE id = ? AND verify_status = 'pending'", user.id);
+    await transaction(async (tx) => {
+      await tx.run(
+        "UPDATE license_checks SET status = 'canceled', file_name = NULL, reviewed_at = datetime('now') WHERE id = ?",
+        pending.id,
+      );
+      await tx.run("UPDATE users SET verify_status = 'unverified' WHERE id = ? AND verify_status = 'pending'", user.id);
     });
     await deleteLicenseFile(pending.file_name);
   }
   done("/verify");
 }
 
-function pendingCheck(fd: FormData) {
-  const check = getLicenseCheck(Number(fd.get("id")));
+async function pendingCheck(fd: FormData) {
+  const check = await getLicenseCheck(Number(fd.get("id")));
   // 다른 운영자가 먼저 처리했거나 회원이 취소한 요청
   return check?.status === "pending" ? check : null;
 }
@@ -86,23 +92,23 @@ function pendingCheck(fd: FormData) {
 /** 운영자: 승인. 회원의 가입이 끝나고, 사진은 바로 지운다. */
 export async function approveLicense(fd: FormData) {
   const admin = await requireAdmin();
-  const check = pendingCheck(fd);
+  const check = await pendingCheck(fd);
   if (check) {
-    transaction(() => {
-      const r = run(
+    await transaction(async (tx) => {
+      const r = await tx.run(
         `UPDATE license_checks SET status = 'approved', file_name = NULL, reviewed_at = datetime('now'), reviewed_by = ?
           WHERE id = ? AND status = 'pending'`,
         admin.id,
         check.id,
       );
       if (r.changes === 0) return;
-      run(
+      await tx.run(
         "UPDATE users SET verify_status = 'approved', verified_at = datetime('now'), profession = ? WHERE id = ?",
         check.profession,
         check.user_id,
       );
     });
-    logAdmin(admin, "license.approve", "license_check", check.id);
+    await logAdmin(admin, "license.approve", "license_check", check.id);
     await deleteLicenseFile(check.file_name);
   }
   done("/admin/verifications");
@@ -111,7 +117,7 @@ export async function approveLicense(fd: FormData) {
 /** 운영자: 반려. 이유는 회원의 면허 확인 화면에 그대로 보인다. 사진은 바로 지운다. */
 export async function rejectLicense(_prev: FormState, fd: FormData): Promise<FormState> {
   const admin = await requireAdmin();
-  const check = pendingCheck(fd);
+  const check = await pendingCheck(fd);
   if (check) {
     let reason: string;
     try {
@@ -123,8 +129,8 @@ export async function rejectLicense(_prev: FormState, fd: FormData): Promise<For
     } catch (e) {
       return toFormState(e);
     }
-    transaction(() => {
-      const r = run(
+    await transaction(async (tx) => {
+      const r = await tx.run(
         `UPDATE license_checks SET status = 'rejected', reject_reason = ?, file_name = NULL, reviewed_at = datetime('now'), reviewed_by = ?
           WHERE id = ? AND status = 'pending'`,
         reason,
@@ -132,9 +138,9 @@ export async function rejectLicense(_prev: FormState, fd: FormData): Promise<For
         check.id,
       );
       if (r.changes === 0) return;
-      run("UPDATE users SET verify_status = 'rejected' WHERE id = ?", check.user_id);
+      await tx.run("UPDATE users SET verify_status = 'rejected' WHERE id = ?", check.user_id);
     });
-    logAdmin(admin, "license.reject", "license_check", check.id);
+    await logAdmin(admin, "license.reject", "license_check", check.id);
     await deleteLicenseFile(check.file_name);
   }
   done("/admin/verifications");

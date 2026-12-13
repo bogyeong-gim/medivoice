@@ -41,7 +41,7 @@ function parseId(raw: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = parseId((await params).id);
-  const h = id ? getHospital(id) : undefined;
+  const h = id ? await getHospital(id) : undefined;
   return { title: h ? `${h.name} 리뷰·연봉` : "병원" };
 }
 
@@ -71,20 +71,22 @@ function CheckIcon() {
 
 export default async function HospitalPage({ params }: Props) {
   const id = parseId((await params).id);
-  const hospital = id ? getHospital(id) : undefined;
+  const hospital = id ? await getHospital(id) : undefined;
   if (!hospital) notFound();
 
   const user = await getCurrentUser();
   const member = isMember(user);
-  const unlocked = user ? hasContributed(user.id) : false;
-  const reviewed = user ? hasReviewed(hospital.id, user.id) : false;
-  const summary = getRatingSummary(hospital.id);
-  const policies = getPolicySummary(hospital.id);
-  const allReviews = listReviews(hospital.id, user?.id ?? 0);
+  const [unlocked, reviewed, summary, policies, allReviews, salaries] = await Promise.all([
+    user ? hasContributed(user.id) : false,
+    user ? hasReviewed(hospital.id, user.id) : false,
+    getRatingSummary(hospital.id),
+    getPolicySummary(hospital.id),
+    listReviews(hospital.id, user?.id ?? 0),
+    listHospitalSalaries(hospital.id),
+  ]);
   // 신고로 숨긴 리뷰는 개수·열람 제한에서 빼고, 목록 끝에 숨겼다는 안내만 남긴다.
   const reviews = allReviews.filter((r) => !r.hidden_at);
   const hiddenReviews = allReviews.filter((r) => r.hidden_at);
-  const salaries = listHospitalSalaries(hospital.id);
   const benefits = benefitSummary(salaries);
   const visibleReviews = unlocked ? reviews : reviews.slice(0, FREE_REVIEWS);
   const lockedReviews = unlocked ? [] : reviews.slice(FREE_REVIEWS);

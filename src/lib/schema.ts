@@ -1,11 +1,18 @@
-// 이 파일은 Next 서버와 scripts/seed.ts(순수 Node) 양쪽에서 사용하므로 다른 모듈을 import하지 않는다.
-import { DatabaseSync } from "node:sqlite";
-import fs from "node:fs";
+// 이 파일은 Next 서버와 scripts/*.mts(순수 Node) 양쪽에서 사용하므로 node 내장 모듈과 타입 말고는 import하지 않는다.
+import type { Client } from "@libsql/client";
 import path from "node:path";
 
+/**
+ * 스키마 버전. SCHEMA나 ADDED_COLUMNS를 바꾸면 1 올린다.
+ * 서버는 시작할 때 이 값만 확인하고, DB에 적힌 버전이 낮을 때만 아래 스키마를 다시 적용한다.
+ */
+export const SCHEMA_VERSION = 1;
+
 export const SCHEMA = `
-PRAGMA foreign_keys = ON;
-PRAGMA journal_mode = WAL;
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
@@ -182,11 +189,7 @@ CREATE TABLE IF NOT EXISTS admin_log (
 CREATE INDEX IF NOT EXISTS idx_admin_log_created ON admin_log(created_at);
 `;
 
-export function defaultDbPath() {
-  return process.env.DB_PATH ?? path.join(process.cwd(), "data", "medivoice.db");
-}
-
-/** 면허 사진 임시 보관함. 웹에서 바로 열리지 않는 곳(git에서도 제외된 data/ 아래)에 둔다. */
+/** 개발용 면허 사진 임시 보관함 (운영에서는 Vercel Blob). 웹에서 바로 열리지 않는 곳(git에서도 제외된 data/ 아래)에 둔다. */
 export function defaultLicenseUploadDir() {
   return process.env.LICENSE_UPLOAD_DIR ?? path.join(process.cwd(), "data", "license-uploads");
 }
@@ -212,19 +215,33 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["comments", "hidden_at", "hidden_at TEXT"],
 ];
 
-function migrate(db: DatabaseSync) {
-  for (const [table, column, ddl] of ADDED_COLUMNS) {
-    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-    if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+/** DB를 SCHEMA_VERSION에 맞춘다. 이미 맞으면 질의 한 번으로 끝난다. 여러 서버가 동시에 실행해도 안전하다. */
+export async function ensureSchema(db: Client) {
+  try {
+    const r = await db.execute("SELECT value FROM meta WHERE key = 'schema_version'");
+    if (Number(r.rows[0]?.value) >= SCHEMA_VERSION) return;
+  } catch {
+    // 처음 만드는 DB (meta 표가 아직 없다)
   }
-}
-
-export function openDb(dbPath = defaultDbPath()): DatabaseSync {
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  const db = new DatabaseSync(dbPath);
-  // next build는 여러 워커가 동시에 DB를 열기 때문에, 잠겨 있으면 바로 실패하지 않고 잠시 기다린다.
-  db.exec("PRAGMA busy_timeout = 5000;");
-  db.exec(SCHEMA);
-  migrate(db);
-  return db;
+  try {
+    // 로컬 파일 DB만 해당. Turso는 직접 관리하므로 거절해도 괜찮다.
+    await db.execute("PRAGMA journal_mode = WAL");
+  } catch {}
+  await db.executeMultiple(SCHEMA);
+  for (const table of new Set(ADDED_COLUMNS.map(([t]) => t))) {
+    const cols = (await db.execute(`PRAGMA table_info(${table})`)).rows.map((r) => String(r.name));
+    for (const [t, column, ddl] of ADDED_COLUMNS) {
+      if (t !== table || cols.includes(column)) continue;
+      try {
+        await db.execute(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+      } catch (e) {
+        // 다른 서버가 먼저 붙였으면 괜찮다.
+        if (!String(e).includes("duplicate column")) throw e;
+      }
+    }
+  }
+  await db.execute({
+    sql: "INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    args: [String(SCHEMA_VERSION)],
+  });
 }

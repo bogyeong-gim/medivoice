@@ -183,8 +183,16 @@ export const LICENSE_DOCS: Record<Profession, string> = {
   "기타 의료직": "일하는 직종의 면허증 또는 자격증",
 };
 
-/** 면허 사진 한 장의 최대 크기. next.config.ts의 serverActions.bodySizeLimit은 이보다 조금 크게 둔다. */
-export const LICENSE_MAX_BYTES = 10 * 1024 * 1024;
+/**
+ * 면허 사진 한 장의 최대 크기. Vercel은 요청 하나에 약 4.5MB까지만 받으므로 그보다 작게 둔다.
+ * next.config.ts의 serverActions.bodySizeLimit은 이보다 조금 크게 둔다.
+ * 사진은 브라우저에서 줄여서 보내므로(LicenseFileInput) 보통 1MB 안팎이고, 이 제한은 주로 PDF에 걸린다.
+ */
+export const LICENSE_MAX_BYTES = 4 * 1024 * 1024;
+export const LICENSE_MAX_LABEL = "4MB";
+/** 브라우저에서 사진을 줄일 때 긴 쪽 최대 픽셀과 JPG 품질. 면허증 글자가 읽힐 만큼은 남긴다. */
+export const LICENSE_IMAGE_MAX_SIDE = 2400;
+export const LICENSE_IMAGE_QUALITY = 0.85;
 
 /** 휴대폰 사진(JPG), 캡처(PNG·WebP), 발급 확인서(PDF). 아이폰 HEIC는 브라우저가 JPG로 바꿔 올린다. */
 export const LICENSE_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";

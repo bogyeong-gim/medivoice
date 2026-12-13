@@ -7,9 +7,8 @@ import { hotPosts, listPosts } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "커뮤니티" };
 
-export default function CommunityPage() {
-  const hot = hotPosts(5);
-  const recent = listPosts(null, 20);
+export default async function CommunityPage() {
+  const [hot, recent] = await Promise.all([hotPosts(5), listPosts(null, 20)]);
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">

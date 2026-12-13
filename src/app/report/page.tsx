@@ -13,7 +13,7 @@ type Props = { searchParams: Promise<{ target?: string }> };
 export default async function ReportPage({ searchParams }: Props) {
   const raw = (await searchParams).target ?? "";
   const [type, n] = raw.split("-");
-  const target = isReportTarget(type) && Number(n) > 0 ? getTarget(type, Number(n)) : null;
+  const target = isReportTarget(type) && Number(n) > 0 ? await getTarget(type, Number(n)) : null;
 
   return (
     <div className="mx-auto max-w-xl">

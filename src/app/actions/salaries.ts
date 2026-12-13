@@ -15,7 +15,7 @@ export async function createSalary(_prev: FormState, fd: FormData): Promise<Form
     let region: string;
     let hospitalType: string;
     if (hospitalId) {
-      const h = get<{ region: string; type: string }>("SELECT region, type FROM hospitals WHERE id = ?", hospitalId);
+      const h = await get<{ region: string; type: string }>("SELECT region, type FROM hospitals WHERE id = ?", hospitalId);
       if (!h) throw new FormError("선택한 병원을 찾을 수 없습니다.");
       region = h.region;
       hospitalType = h.type;
@@ -37,7 +37,7 @@ export async function createSalary(_prev: FormState, fd: FormData): Promise<Form
     const thisYear = new Date().getFullYear();
     const baseYear = integer(fd, "base_year", "기준 연도", { min: thisYear - 5, max: thisYear })!;
 
-    run(
+    await run(
       `INSERT INTO salaries (hospital_id, user_id, profession, career_years, region, hospital_type, annual_salary,
                              incentive_type, per_case_incentive, weekly_hours, daily_patients, benefits,
                              benefit_items, base_year)

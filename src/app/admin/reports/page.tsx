@@ -41,11 +41,10 @@ function daysLeft(until: string) {
 
 export default async function AdminReportsPage() {
   await requireAdmin();
-  retentionNow();
-  closeOrphanReports();
-  const groups = openReportGroups().filter((g) => g.target);
-  const hidden = hiddenTakedowns();
-  const recent = recentTakedownDecisions();
+  await retentionNow();
+  await closeOrphanReports();
+  const [allGroups, hidden, recent] = await Promise.all([openReportGroups(), hiddenTakedowns(), recentTakedownDecisions()]);
+  const groups = allGroups.filter((g) => g.target);
 
   return (
     <div className="mx-auto max-w-5xl space-y-10">

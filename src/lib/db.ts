@@ -1,37 +1,33 @@
 import "server-only";
-import type { DatabaseSync } from "node:sqlite";
-import { openDb } from "./schema";
+import { createClient, type Client } from "@libsql/client";
+import { bind, dbConfig, withTransaction, type Q } from "./sql";
+import { ensureSchema } from "./schema";
 
+export type { Q } from "./sql";
+
+// 연결은 처음 질의할 때 만든다 (빌드할 때나 설정이 없을 때 모듈을 불러오기만 해도 실패하지 않도록).
 // 개발 서버의 HMR에서 연결이 여러 번 열리지 않도록 전역에 보관한다.
-const g = globalThis as unknown as { __medivoiceDb?: DatabaseSync };
-export const db: DatabaseSync = g.__medivoiceDb ?? (g.__medivoiceDb = openDb());
+const g = globalThis as unknown as { __medivoiceDb?: { client: Client; ready: Promise<void> } };
 
-type Param = string | number | null;
-
-/** node:sqlite 결과는 null-prototype 객체이므로 일반 객체로 바꿔서 돌려준다. */
-export function all<T>(sql: string, ...params: Param[]): T[] {
-  return db.prepare(sql).all(...params).map((r) => ({ ...r }) as T);
-}
-
-export function get<T>(sql: string, ...params: Param[]): T | undefined {
-  const row = db.prepare(sql).get(...params);
-  return row ? ({ ...row } as T) : undefined;
-}
-
-export function run(sql: string, ...params: Param[]) {
-  const r = db.prepare(sql).run(...params);
-  return { changes: Number(r.changes), id: Number(r.lastInsertRowid) };
-}
-
-/** 여러 쓰기를 하나의 트랜잭션으로 묶는다. */
-export function transaction<T>(fn: () => T): T {
-  db.exec("BEGIN");
-  try {
-    const result = fn();
-    db.exec("COMMIT");
-    return result;
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
+function conn() {
+  if (!g.__medivoiceDb) {
+    const client = createClient(dbConfig());
+    const ready = ensureSchema(client);
+    // 스키마 적용이 실패하면 다음 요청에서 다시 시도한다.
+    ready.catch(() => {
+      if (g.__medivoiceDb?.client === client) g.__medivoiceDb = undefined;
+    });
+    g.__medivoiceDb = { client, ready };
   }
+  return g.__medivoiceDb;
+}
+
+export const db: Q = bind({ execute: (stmt) => conn().client.execute(stmt) }, () => conn().ready);
+export const { all, get, run } = db;
+
+/** 여러 쓰기를 하나로 묶는다. fn 안에서는 넘겨받은 tx로만 질의한다. */
+export async function transaction<T>(fn: (tx: Q) => Promise<T>): Promise<T> {
+  const c = conn();
+  await c.ready;
+  return withTransaction(c.client, fn);
 }

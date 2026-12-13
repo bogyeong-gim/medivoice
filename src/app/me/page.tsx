@@ -11,8 +11,7 @@ export const metadata: Metadata = { title: "내 정보" };
 
 export default async function MePage() {
   const user = await requireUser("/me");
-  const { posts, reviews, salaries } = myActivity(user.id);
-  const contributed = hasContributed(user.id);
+  const [{ posts, reviews, salaries }, contributed] = await Promise.all([myActivity(user.id), hasContributed(user.id)]);
 
   return (
     <div className="space-y-6">

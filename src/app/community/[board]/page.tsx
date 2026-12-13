@@ -18,10 +18,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BoardPage({ params, searchParams }: Props) {
   const board = boardBySlug((await params).board);
   if (!board) notFound();
-  const total = countPosts(board.slug);
+  const total = await countPosts(board.slug);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number((await searchParams).page) || 1));
-  const posts = listPosts(board.slug, PAGE_SIZE, (page - 1) * PAGE_SIZE);
+  const posts = await listPosts(board.slug, PAGE_SIZE, (page - 1) * PAGE_SIZE);
 
   return (
     <div className="space-y-5">

@@ -17,7 +17,7 @@ export type HospitalListItem = {
   recommend_rate: number | null;
 };
 
-export function searchHospitals(f: { q?: string; region?: string; type?: string }, limit = 50) {
+export async function searchHospitals(f: { q?: string; region?: string; type?: string }, limit = 50) {
   const where: string[] = [];
   const params: (string | number)[] = [];
   // 채용공고의 병원 이름은 띄어쓰기가 제각각이라 공백을 무시하고, 동네(주소)로도 찾을 수 있게 한다.
@@ -51,11 +51,11 @@ export function searchHospitals(f: { q?: string; region?: string; type?: string 
 
 export type Hospital = { id: number; name: string; type: string; region: string; address: string | null };
 
-export function getHospital(id: number) {
+export async function getHospital(id: number) {
   return get<Hospital>("SELECT id, name, type, region, address FROM hospitals WHERE id = ?", id);
 }
 
-export function listHospitalOptions() {
+export async function listHospitalOptions() {
   return all<{ id: number; name: string; region: string }>("SELECT id, name, region FROM hospitals ORDER BY name");
 }
 
@@ -77,8 +77,8 @@ export type RatingSummary = {
   latest: string | null;
 };
 
-export function getRatingSummary(hospitalId: number) {
-  return get<RatingSummary>(
+export async function getRatingSummary(hospitalId: number) {
+  return (await get<RatingSummary>(
     `SELECT COUNT(*) AS count, AVG(rating_overall) AS overall, AVG(rating_pay) AS pay,
             AVG(rating_worklife) AS worklife, AVG(rating_culture) AS culture,
             AVG(rating_growth) AS growth, AVG(rating_management) AS management,
@@ -86,17 +86,17 @@ export function getRatingSummary(hospitalId: number) {
             IFNULL(SUM(recommend), 0) AS recommend_yes, MAX(created_at) AS latest
        FROM reviews WHERE hospital_id = ? AND hidden_at IS NULL`,
     hospitalId,
-  )!;
+  ))!;
 }
 
 /** 홈 첫 화면의 근거 줄: 전체 리뷰·연봉 수와 마지막으로 등록된 시각 */
-export function siteStats() {
-  return get<{ reviews: number; salaries: number; updated_at: string | null }>(
+export async function siteStats() {
+  return (await get<{ reviews: number; salaries: number; updated_at: string | null }>(
     `SELECT (SELECT COUNT(*) FROM reviews WHERE hidden_at IS NULL) AS reviews,
             (SELECT COUNT(*) FROM salaries) AS salaries,
             (SELECT MAX(created_at) FROM (SELECT created_at FROM reviews WHERE hidden_at IS NULL UNION ALL SELECT created_at FROM salaries))
               AS updated_at`,
-  )!;
+  ))!;
 }
 
 export type PolicyDistribution = {
@@ -108,9 +108,9 @@ export type PolicyDistribution = {
 };
 
 /** 근무 환경 체크 응답 분포. 기능 추가 전에 작성된 리뷰(NULL)는 세지 않는다. */
-export function getPolicySummary(hospitalId: number): PolicyDistribution[] {
+export async function getPolicySummary(hospitalId: number): Promise<PolicyDistribution[]> {
   // 컬럼 이름은 사용자 입력이 아니라 상수(POLICY_FIELDS의 key)에서 온다.
-  const rows = all<Record<PolicyKey, string | null>>(
+  const rows = await all<Record<PolicyKey, string | null>>(
     `SELECT ${POLICY_FIELDS.map((f) => f.key).join(", ")} FROM reviews WHERE hospital_id = ? AND hidden_at IS NULL`,
     hospitalId,
   );
@@ -154,7 +154,7 @@ const REVIEW_COLUMNS = `
   r.created_at, r.hidden_at`;
 
 /** viewerId: 지금 보는 회원 (내 리뷰에 신고 버튼을 숨기고, 숨긴 내 리뷰에 이의 제기 폼을 보여줄 때). 비회원은 0 */
-export function listReviews(hospitalId: number, viewerId = 0) {
+export async function listReviews(hospitalId: number, viewerId = 0) {
   return all<Review>(
     `SELECT ${REVIEW_COLUMNS}, (r.user_id = ?) AS is_mine FROM reviews r WHERE r.hospital_id = ? ORDER BY r.id DESC`,
     viewerId,
@@ -162,11 +162,11 @@ export function listReviews(hospitalId: number, viewerId = 0) {
   );
 }
 
-export function hasReviewed(hospitalId: number, userId: number) {
-  return !!get("SELECT 1 FROM reviews WHERE hospital_id = ? AND user_id = ?", hospitalId, userId);
+export async function hasReviewed(hospitalId: number, userId: number) {
+  return !!(await get("SELECT 1 FROM reviews WHERE hospital_id = ? AND user_id = ?", hospitalId, userId));
 }
 
-export function recentReviews(limit = 5) {
+export async function recentReviews(limit = 5) {
   return all<Review & { hospital_id: number; hospital_name: string; hospital_type: string }>(
     `SELECT ${REVIEW_COLUMNS}, 0 AS is_mine, h.id AS hospital_id, h.name AS hospital_name, h.type AS hospital_type
        FROM reviews r JOIN hospitals h ON h.id = r.hospital_id
@@ -214,8 +214,8 @@ function parseBenefitItems(raw: unknown): BenefitItem[] | null {
   }
 }
 
-function salaryRows(sql: string, ...params: (string | number)[]): SalaryRow[] {
-  return all<Omit<SalaryRow, "benefit_items"> & { benefit_items: string | null }>(sql, ...params).map((r) => ({
+async function salaryRows(sql: string, ...params: (string | number)[]): Promise<SalaryRow[]> {
+  return (await all<Omit<SalaryRow, "benefit_items"> & { benefit_items: string | null }>(sql, ...params)).map((r) => ({
     ...r,
     benefit_items: parseBenefitItems(r.benefit_items),
   }));
@@ -232,7 +232,7 @@ export function benefitSummary(rows: SalaryRow[]): BenefitSummary {
   };
 }
 
-export function listSalaries(f: { profession?: string; region?: string; hospitalType?: string }) {
+export async function listSalaries(f: { profession?: string; region?: string; hospitalType?: string }) {
   const where: string[] = [];
   const params: string[] = [];
   if (f.profession) {
@@ -253,7 +253,7 @@ export function listSalaries(f: { profession?: string; region?: string; hospital
   );
 }
 
-export function listHospitalSalaries(hospitalId: number) {
+export async function listHospitalSalaries(hospitalId: number) {
   return salaryRows(`${SALARY_SELECT} WHERE s.hospital_id = ? ORDER BY s.career_years`, hospitalId);
 }
 
@@ -273,7 +273,7 @@ export function salaryStat(values: number[]): SalaryStat | null {
   };
 }
 
-export function salaryByProfession() {
+export async function salaryByProfession() {
   return all<{ profession: string; count: number; avg: number }>(
     `SELECT profession, COUNT(*) AS count, CAST(ROUND(AVG(annual_salary)) AS INTEGER) AS avg
        FROM salaries GROUP BY profession ORDER BY count DESC`,
@@ -301,7 +301,7 @@ const POST_LIST_SELECT = `
     FROM posts p JOIN users u ON u.id = p.user_id`;
 
 // 신고로 숨긴 글은 목록에 넣지 않는다 (글 주소로 들어오면 숨겼다는 안내가 보인다).
-export function listPosts(board: string | null, limit = 30, offset = 0) {
+export async function listPosts(board: string | null, limit = 30, offset = 0) {
   return board
     ? all<PostListItem>(
         `${POST_LIST_SELECT} WHERE p.board = ? AND p.hidden_at IS NULL ORDER BY p.id DESC LIMIT ? OFFSET ?`,
@@ -312,12 +312,12 @@ export function listPosts(board: string | null, limit = 30, offset = 0) {
     : all<PostListItem>(`${POST_LIST_SELECT} WHERE p.hidden_at IS NULL ORDER BY p.id DESC LIMIT ? OFFSET ?`, limit, offset);
 }
 
-export function countPosts(board: string) {
-  return get<{ n: number }>("SELECT COUNT(*) AS n FROM posts WHERE board = ? AND hidden_at IS NULL", board)!.n;
+export async function countPosts(board: string) {
+  return (await get<{ n: number }>("SELECT COUNT(*) AS n FROM posts WHERE board = ? AND hidden_at IS NULL", board))!.n;
 }
 
 /** 최근 30일 글 중 좋아요·댓글이 많은 글 */
-export function hotPosts(limit = 8) {
+export async function hotPosts(limit = 8) {
   return all<PostListItem>(
     `SELECT * FROM (${POST_LIST_SELECT} WHERE p.created_at >= datetime('now', '-30 days') AND p.hidden_at IS NULL)
       ORDER BY like_count * 3 + comment_count * 2 + views / 20 DESC, id DESC LIMIT ?`,
@@ -328,7 +328,7 @@ export function hotPosts(limit = 8) {
 export type PostDetail = PostListItem & { body: string; user_id: number; hidden_at: string | null };
 
 /** 숨긴 글은 제목·내용을 비워서 돌려준다. */
-export function getPost(id: number) {
+export async function getPost(id: number) {
   return get<PostDetail>(
     `SELECT p.id, p.board, CASE WHEN p.hidden_at IS NULL THEN p.title ELSE '' END AS title,
             CASE WHEN p.hidden_at IS NULL THEN p.body ELSE '' END AS body,
@@ -340,7 +340,7 @@ export function getPost(id: number) {
   );
 }
 
-export function listComments(postId: number) {
+export async function listComments(postId: number) {
   return all<{
     id: number;
     body: string;
@@ -357,15 +357,15 @@ export function listComments(postId: number) {
   );
 }
 
-export function hasLiked(postId: number, userId: number) {
-  return !!get("SELECT 1 FROM post_likes WHERE post_id = ? AND user_id = ?", postId, userId);
+export async function hasLiked(postId: number, userId: number) {
+  return !!(await get("SELECT 1 FROM post_likes WHERE post_id = ? AND user_id = ?", postId, userId));
 }
 
 // ---------- 내 활동 ----------
 
 /** 탈퇴 화면: 계정과 함께 지워질 것의 개수 */
-export function myContentCounts(userId: number) {
-  return get<{ reviews: number; salaries: number; posts: number; comments: number }>(
+export async function myContentCounts(userId: number) {
+  return (await get<{ reviews: number; salaries: number; posts: number; comments: number }>(
     `SELECT (SELECT COUNT(*) FROM reviews WHERE user_id = ?) AS reviews,
             (SELECT COUNT(*) FROM salaries WHERE user_id = ?) AS salaries,
             (SELECT COUNT(*) FROM posts WHERE user_id = ?) AS posts,
@@ -374,16 +374,16 @@ export function myContentCounts(userId: number) {
     userId,
     userId,
     userId,
-  )!;
+  ))!;
 }
 
-export function myActivity(userId: number) {
-  return {
-    posts: all<{ id: number; title: string; board: string; created_at: string; hidden_at: string | null }>(
+export async function myActivity(userId: number) {
+  const [posts, reviews, salaries] = await Promise.all([
+    all<{ id: number; title: string; board: string; created_at: string; hidden_at: string | null }>(
       "SELECT id, title, board, created_at, hidden_at FROM posts WHERE user_id = ? ORDER BY id DESC LIMIT 20",
       userId,
     ),
-    reviews: all<{
+    all<{
       id: number;
       title: string;
       hospital_id: number;
@@ -395,12 +395,13 @@ export function myActivity(userId: number) {
          FROM reviews r JOIN hospitals h ON h.id = r.hospital_id WHERE r.user_id = ? ORDER BY r.id DESC`,
       userId,
     ),
-    salaries: all<{ id: number; profession: string; annual_salary: number; base_year: number; hospital_name: string | null }>(
+    all<{ id: number; profession: string; annual_salary: number; base_year: number; hospital_name: string | null }>(
       `SELECT s.id, s.profession, s.annual_salary, s.base_year, h.name AS hospital_name
          FROM salaries s LEFT JOIN hospitals h ON h.id = s.hospital_id WHERE s.user_id = ? ORDER BY s.id DESC`,
       userId,
     ),
-  };
+  ]);
+  return { posts, reviews, salaries };
 }
 
 // ---------- 면허 확인 ----------
@@ -420,16 +421,16 @@ export type LicenseCheck = {
 const CHECK_COLS = "c.id, c.user_id, c.profession, c.file_name, c.file_type, c.status, c.reject_reason, c.created_at, c.reviewed_at";
 
 /** 회원의 가장 최근 확인 요청 (면허 확인 화면에 상태·반려 이유를 보여줄 때). */
-export function latestLicenseCheck(userId: number) {
+export async function latestLicenseCheck(userId: number) {
   return get<LicenseCheck>(`SELECT ${CHECK_COLS} FROM license_checks c WHERE c.user_id = ? ORDER BY c.id DESC LIMIT 1`, userId);
 }
 
-export function getLicenseCheck(id: number) {
+export async function getLicenseCheck(id: number) {
   return get<LicenseCheck>(`SELECT ${CHECK_COLS} FROM license_checks c WHERE c.id = ?`, id);
 }
 
 /** 운영자 화면: 확인을 기다리는 요청, 먼저 들어온 순서. */
-export function pendingLicenseChecks() {
+export async function pendingLicenseChecks() {
   return all<LicenseCheck & { nickname: string; career_years: number }>(
     `SELECT ${CHECK_COLS}, u.nickname, u.career_years
        FROM license_checks c JOIN users u ON u.id = c.user_id
@@ -437,12 +438,12 @@ export function pendingLicenseChecks() {
   );
 }
 
-export function pendingLicenseCount() {
-  return get<{ n: number }>("SELECT COUNT(*) AS n FROM license_checks WHERE status = 'pending'")?.n ?? 0;
+export async function pendingLicenseCount() {
+  return (await get<{ n: number }>("SELECT COUNT(*) AS n FROM license_checks WHERE status = 'pending'"))?.n ?? 0;
 }
 
 /** 운영자 화면: 최근 처리한 요청. 사진은 이미 지워져 기록만 남는다. */
-export function recentLicenseDecisions(limit = 20) {
+export async function recentLicenseDecisions(limit = 20) {
   return all<LicenseCheck & { nickname: string; reviewer: string | null }>(
     `SELECT ${CHECK_COLS}, u.nickname, r.nickname AS reviewer
        FROM license_checks c JOIN users u ON u.id = c.user_id LEFT JOIN users r ON r.id = c.reviewed_by
@@ -464,7 +465,12 @@ export type BestList = {
  * 항목별로 좋은 쪽 응답이 많은 병원. 응답이 minResponses 이상이고 좋은 쪽이 minShare 이상인 곳만,
  * 비율이 높은 순으로. '모름'은 응답 수에서 뺀다. 숨긴 리뷰는 세지 않는다.
  */
-export function bestHospitals(opts: { region?: string; minResponses: number; minShare: number; limit?: number }): BestList[] {
+export async function bestHospitals(opts: {
+  region?: string;
+  minResponses: number;
+  minShare: number;
+  limit?: number;
+}): Promise<BestList[]> {
   const limit = opts.limit ?? 3;
   const where = opts.region ? "AND h.region = ?" : "";
   const params = opts.region ? [opts.region] : [];
@@ -483,15 +489,15 @@ export function bestHospitals(opts: { region?: string; minResponses: number; min
       limit,
     );
 
-  const lists: BestList[] = [
-    { key: "recommend", answer: "추천", hospitals: run("r.recommend = 1", "r.recommend IS NOT NULL") },
+  const lists: Promise<BestList>[] = [
+    run("r.recommend = 1", "r.recommend IS NOT NULL").then((hospitals) => ({ key: "recommend" as const, answer: "추천", hospitals })),
   ];
   for (const f of POLICY_FIELDS) {
     // 컬럼 이름과 값은 사용자 입력이 아니라 상수(POLICY_FIELDS)에서 온다.
     const good = f.options.find((o) => o.tone === "good")!.value;
     const unknown = f.options.filter((o) => o.tone === "unknown").map((o) => `'${o.value}'`);
     const answered = `r.${f.key} IS NOT NULL${unknown.length ? ` AND r.${f.key} NOT IN (${unknown.join(", ")})` : ""}`;
-    lists.push({ key: f.key, answer: good, hospitals: run(`r.${f.key} = '${good}'`, answered) });
+    lists.push(run(`r.${f.key} = '${good}'`, answered).then((hospitals) => ({ key: f.key, answer: good, hospitals })));
   }
-  return lists;
+  return Promise.all(lists);
 }

@@ -13,11 +13,11 @@ export const metadata: Metadata = { title: "리뷰 쓰기" };
 
 export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
-  const hospital = Number.isInteger(id) && id > 0 ? getHospital(id) : undefined;
+  const hospital = Number.isInteger(id) && id > 0 ? await getHospital(id) : undefined;
   if (!hospital) notFound();
   const user = await requireUser(`/hospitals/${hospital.id}/review`);
 
-  if (hasReviewed(hospital.id, user.id)) {
+  if (await hasReviewed(hospital.id, user.id)) {
     return (
       <Card className="mx-auto max-w-lg text-center">
         <p className="font-semibold">이 병원에는 이미 리뷰를 작성했어요.</p>

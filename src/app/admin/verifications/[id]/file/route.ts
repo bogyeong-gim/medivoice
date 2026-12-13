@@ -13,12 +13,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const user = await getCurrentUser();
   if (!user?.is_admin) return notFound();
 
-  const check = getLicenseCheck(Number((await params).id));
+  const check = await getLicenseCheck(Number((await params).id));
   if (!check || check.status !== "pending" || !check.file_name || !check.file_type) return notFound();
 
   const file = await readLicenseFile(check.file_name);
   if (!file) return notFound();
-  logAdmin(user, "license.view", "license_check", check.id);
+  await logAdmin(user, "license.view", "license_check", check.id);
 
   return new Response(new Uint8Array(file), {
     headers: {

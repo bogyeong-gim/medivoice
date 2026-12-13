@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireUser } from "@/lib/auth";
-import { run, transaction } from "@/lib/db";
+import { db, run, transaction, type Q } from "@/lib/db";
 import { choice, FormError, text, toFormState, type FormState } from "@/lib/form";
 import { closeRecordsOfTarget, getTakedown, getTarget, isReportTarget, TARGET_TABLE, targetFromUrl } from "@/lib/reports";
 import { logAdmin } from "@/lib/admin-log";
@@ -14,12 +14,12 @@ export async function reportContent(type: ReportTarget, id: number, _prev: FormS
   const user = await requireUser();
   try {
     if (!isReportTarget(type)) throw new FormError("신고할 대상을 찾을 수 없어요.");
-    const target = getTarget(type, id);
+    const target = await getTarget(type, id);
     if (!target || target.hidden_at) throw new FormError("이미 숨겨졌거나 지워진 글이에요.");
     if (target.author_id === user.id) throw new FormError("내가 쓴 글은 신고할 수 없어요.");
     const reason = choice(fd, "reason", "신고 이유", REPORT_REASONS);
     const detail = text(fd, "detail", "자세한 내용", { max: 500, optional: true });
-    const r = run(
+    const r = await run(
       "INSERT OR IGNORE INTO reports (target_type, target_id, reporter_id, kind, reason, detail) VALUES (?, ?, ?, 'member', ?, ?)",
       type,
       id,
@@ -44,7 +44,7 @@ export async function submitRightsReport(_prev: FormState, fd: FormData): Promis
     const [t, n] = raw.split("-");
     const parsed = isReportTarget(t) && Number(n) > 0 ? { type: t, id: Number(n) } : targetFromUrl(String(fd.get("url") ?? ""));
     if (!parsed) throw new FormError("신고할 글의 주소를 찾지 못했어요. 리뷰·글·댓글 옆의 ‘신고’를 눌러 들어오거나, 글 주소를 붙여 넣어 주세요.");
-    const target = getTarget(parsed.type, parsed.id);
+    const target = await getTarget(parsed.type, parsed.id);
     if (!target) throw new FormError("해당 글을 찾을 수 없어요. 이미 지워졌을 수 있어요.");
     const reason = choice(fd, "reason", "신고 이유", RIGHTS_REASONS);
     const who = choice(fd, "who", "신고하는 분", ["병원·기관", "글에 나온 본인", "대리인"] as const);
@@ -52,7 +52,7 @@ export async function submitRightsReport(_prev: FormState, fd: FormData): Promis
     const contact = text(fd, "contact", "연락받을 이메일", { max: 120 });
     if (!EMAIL.test(contact)) throw new FormError("연락받을 이메일 주소를 확인해 주세요.");
     if (fd.get("consent") !== "on") throw new FormError("연락처 수집·이용에 동의해 주세요.");
-    run(
+    await run(
       "INSERT INTO reports (target_type, target_id, reporter_id, kind, reason, detail, contact) VALUES (?, ?, NULL, 'rights', ?, ?, ?)",
       parsed.type,
       parsed.id,
@@ -77,8 +77,8 @@ function targetOf(fd: FormData) {
   return { type, id };
 }
 
-function closeReports(type: ReportTarget, id: number) {
-  run(
+async function closeReports(type: ReportTarget, id: number, q: Q = db) {
+  await q.run(
     "UPDATE reports SET status = 'done', resolved_at = datetime('now') WHERE target_type = ? AND target_id = ? AND status = 'open'",
     type,
     id,
@@ -94,7 +94,7 @@ function done(): never {
 export async function hideContent(_prev: FormState, fd: FormData): Promise<FormState> {
   const admin = await requireAdmin();
   const t = targetOf(fd);
-  const target = t && getTarget(t.type, t.id);
+  const target = t && (await getTarget(t.type, t.id));
   if (!t || !target) return { error: "대상을 찾을 수 없어요." };
   let reason: string;
   try {
@@ -108,9 +108,9 @@ export async function hideContent(_prev: FormState, fd: FormData): Promise<FormS
   } catch (e) {
     return toFormState(e);
   }
-  transaction(() => {
-    run(`UPDATE ${TARGET_TABLE[t.type]} SET hidden_at = datetime('now') WHERE id = ? AND hidden_at IS NULL`, t.id);
-    run(
+  await transaction(async (tx) => {
+    await tx.run(`UPDATE ${TARGET_TABLE[t.type]} SET hidden_at = datetime('now') WHERE id = ? AND hidden_at IS NULL`, t.id);
+    await tx.run(
       `INSERT INTO takedowns (target_type, target_id, author_id, reason, review_by)
        VALUES (?, ?, ?, ?, datetime('now', ?))`,
       t.type,
@@ -119,9 +119,9 @@ export async function hideContent(_prev: FormState, fd: FormData): Promise<FormS
       reason,
       `+${TAKEDOWN_DAYS} days`,
     );
-    closeReports(t.type, t.id);
+    await closeReports(t.type, t.id, tx);
   });
-  logAdmin(admin, "content.hide", t.type, t.id);
+  await logAdmin(admin, "content.hide", t.type, t.id);
   done();
 }
 
@@ -130,8 +130,8 @@ export async function dismissReports(fd: FormData) {
   const admin = await requireAdmin();
   const t = targetOf(fd);
   if (t) {
-    closeReports(t.type, t.id);
-    logAdmin(admin, "reports.dismiss", t.type, t.id);
+    await closeReports(t.type, t.id);
+    await logAdmin(admin, "reports.dismiss", t.type, t.id);
   }
   done();
 }
@@ -139,13 +139,17 @@ export async function dismissReports(fd: FormData) {
 /** 운영자: 숨긴 글을 다시 보이게 한다. */
 export async function restoreContent(fd: FormData) {
   const admin = await requireAdmin();
-  const td = getTakedown(Number(fd.get("takedown")));
+  const td = await getTakedown(Number(fd.get("takedown")));
   if (td?.status === "hidden") {
-    transaction(() => {
-      run(`UPDATE ${TARGET_TABLE[td.target_type]} SET hidden_at = NULL WHERE id = ?`, td.target_id);
-      run("UPDATE takedowns SET status = 'restored', decided_at = datetime('now'), decided_by = ? WHERE id = ?", admin.id, td.id);
+    await transaction(async (tx) => {
+      await tx.run(`UPDATE ${TARGET_TABLE[td.target_type]} SET hidden_at = NULL WHERE id = ?`, td.target_id);
+      await tx.run(
+        "UPDATE takedowns SET status = 'restored', decided_at = datetime('now'), decided_by = ? WHERE id = ?",
+        admin.id,
+        td.id,
+      );
     });
-    logAdmin(admin, "content.restore", td.target_type, td.target_id);
+    await logAdmin(admin, "content.restore", td.target_type, td.target_id);
   }
   done();
 }
@@ -153,15 +157,24 @@ export async function restoreContent(fd: FormData) {
 /** 운영자: 숨긴 글을 지운다. 글은 되돌릴 수 없고, 숨긴 기록만 남는다. */
 export async function deleteContent(fd: FormData) {
   const admin = await requireAdmin();
-  const td = getTakedown(Number(fd.get("takedown")));
+  const td = await getTakedown(Number(fd.get("takedown")));
   if (td?.status === "hidden") {
-    transaction(() => {
-      run("UPDATE takedowns SET status = 'deleted', decided_at = datetime('now'), decided_by = ? WHERE id = ?", admin.id, td.id);
+    await transaction(async (tx) => {
+      await tx.run(
+        "UPDATE takedowns SET status = 'deleted', decided_at = datetime('now'), decided_by = ? WHERE id = ?",
+        admin.id,
+        td.id,
+      );
       // 숨긴 뒤 들어온 권리침해 신고, 커뮤니티 글이면 딸린 댓글의 신고·숨김 기록도 함께 닫는다.
-      closeRecordsOfTarget(td.target_type, td.target_id);
-      run(`DELETE FROM ${TARGET_TABLE[td.target_type]} WHERE id = ?`, td.target_id);
+      await closeRecordsOfTarget(td.target_type, td.target_id, tx);
+      if (td.target_type === "post") {
+        // 데이터베이스가 외래 키 연쇄 삭제를 하지 않아도 남지 않도록 딸린 댓글·좋아요를 직접 지운다.
+        await tx.run("DELETE FROM post_likes WHERE post_id = ?", td.target_id);
+        await tx.run("DELETE FROM comments WHERE post_id = ?", td.target_id);
+      }
+      await tx.run(`DELETE FROM ${TARGET_TABLE[td.target_type]} WHERE id = ?`, td.target_id);
     });
-    logAdmin(admin, "content.delete", td.target_type, td.target_id);
+    await logAdmin(admin, "content.delete", td.target_type, td.target_id);
   }
   done();
 }
@@ -170,11 +183,11 @@ export async function deleteContent(fd: FormData) {
 export async function objectTakedown(takedownId: number, _prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   try {
-    const td = getTakedown(takedownId);
+    const td = await getTakedown(takedownId);
     if (!td || td.status !== "hidden" || td.author_id !== user.id) throw new FormError("이의를 제기할 수 없는 글이에요.");
     if (td.objection) throw new FormError("이미 이의를 제기했어요. 운영자가 확인하고 있어요.");
     const objection = text(fd, "objection", "이의 내용", { min: 10, max: 1000 });
-    run("UPDATE takedowns SET objection = ?, objection_at = datetime('now') WHERE id = ?", objection, td.id);
+    await run("UPDATE takedowns SET objection = ?, objection_at = datetime('now') WHERE id = ?", objection, td.id);
   } catch (e) {
     return toFormState(e);
   }

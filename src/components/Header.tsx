@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { getCurrentUser, isMember } from "@/lib/auth";
 import { pendingLicenseCount } from "@/lib/queries";
 import { openReportCount } from "@/lib/reports";
@@ -13,14 +14,15 @@ const SIGNUP_STATE = {
 } as const;
 
 export default async function Header() {
-  // 모든 페이지에 있는 머리글에서, 한 시간에 한 번 보관 기한 정리를 한다.
-  maybeRunRetention();
+  // 모든 페이지에 있는 머리글에서, 한 시간에 한 번 보관 기한 정리를 한다 (화면을 보낸 뒤에).
+  // Vercel에서는 매일 정해진 시각의 예약 작업(/api/cron/cleanup)이 대신한다.
+  after(() => maybeRunRetention());
   const user = await getCurrentUser();
   const adminLinks = user?.is_admin
-    ? [
-        { href: "/admin/verifications", label: "면허 확인", count: pendingLicenseCount() },
-        { href: "/admin/reports", label: "신고", count: openReportCount() },
-      ]
+    ? await Promise.all([pendingLicenseCount(), openReportCount()]).then(([licenses, reports]) => [
+        { href: "/admin/verifications", label: "면허 확인", count: licenses },
+        { href: "/admin/reports", label: "신고", count: reports },
+      ])
     : [];
   return (
     <header className="sticky top-0 z-10 border-b border-ink-200 bg-white/95 backdrop-blur">

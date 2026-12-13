@@ -23,8 +23,10 @@ export default async function SalariesPage({ searchParams }: { searchParams: Pro
   const type = pick(sp.type, HOSPITAL_TYPES);
 
   const user = await getCurrentUser();
-  const unlocked = user ? hasContributed(user.id) : false;
-  const rows = listSalaries({ profession, region, hospitalType: type });
+  const [unlocked, rows] = await Promise.all([
+    user ? hasContributed(user.id) : false,
+    listSalaries({ profession, region, hospitalType: type }),
+  ]);
   const overall = salaryStat(rows.map((r) => r.annual_salary));
   const bands = CAREER_BANDS.map((b) => ({
     ...b,

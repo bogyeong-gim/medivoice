@@ -65,7 +65,7 @@ function ieyo(word: string) {
  * 신고를 받아 숨긴 리뷰·글·댓글 자리에 보이는 안내 (블라인드처럼 조치 사실을 그 자리에 알린다).
  * 작성자 본인에게는 숨긴 이유와 이의 제기 폼을 보여준다.
  */
-export function HiddenNotice({
+export async function HiddenNotice({
   type,
   id,
   hiddenAt,
@@ -77,7 +77,7 @@ export function HiddenNotice({
   isAuthor: boolean;
 }) {
   const label = REPORT_TARGET_LABEL[type];
-  const td = isAuthor ? activeTakedown(type, id) : null;
+  const td = isAuthor ? await activeTakedown(type, id) : null;
   return (
     <div className="rounded-xl border border-dashed border-ink-300 bg-ink-50 px-4 py-3.5 text-sm text-ink-600">
       <p>

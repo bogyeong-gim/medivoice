@@ -6,10 +6,14 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   experimental: {
     serverActions: {
-      // 면허 사진(최대 10MB, src/lib/constants.ts LICENSE_MAX_BYTES)을 Server Action으로 받는다.
-      // 기본 1MB로는 휴대폰 사진이 들어가지 않는다. 폼 경계 등 여유분을 더했다.
-      bodySizeLimit: "11mb",
+      // 면허 사진(최대 4MB, src/lib/constants.ts LICENSE_MAX_BYTES)을 Server Action으로 받는다.
+      // 기본 1MB로는 PDF가 들어가지 않을 수 있다. Vercel의 요청 크기 한도(약 4.5MB)를 넘지 않게 둔다.
+      bodySizeLimit: "4.5mb",
     },
+  },
+  // 개발용 DB 파일과 면허 사진 폴더(data/)가 배포 묶음에 들어가지 않게 한다. 운영에서는 Turso와 Vercel Blob을 쓴다.
+  outputFileTracingExcludes: {
+    "/*": ["./data/**/*"],
   },
   turbopack: {
     rules: {

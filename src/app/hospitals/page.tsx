@@ -64,9 +64,11 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
   const q = sp.q?.trim().slice(0, 60) ?? "";
   const region = REGIONS.includes(sp.region as never) ? sp.region : "";
   const type = HOSPITAL_TYPES.includes(sp.type as never) ? sp.type : "";
-  const hospitals = searchHospitals({ q, region, type });
-  // 검색어 없이 들어왔을 때만 (고른 지역이 있으면 그 지역 안에서)
-  const best = q ? null : bestHospitals({ region, minResponses: BEST_MIN_RESPONSES, minShare: BEST_MIN_SHARE });
+  const [hospitals, best] = await Promise.all([
+    searchHospitals({ q, region, type }),
+    // 검색어 없이 들어왔을 때만 (고른 지역이 있으면 그 지역 안에서)
+    q ? null : bestHospitals({ region, minResponses: BEST_MIN_RESPONSES, minShare: BEST_MIN_SHARE }),
+  ]);
 
   return (
     <div className="space-y-5">

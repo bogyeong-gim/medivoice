@@ -17,16 +17,18 @@ export async function createHospital(_prev: FormState, fd: FormData): Promise<Fo
     const region = choice(fd, "region", "지역", REGIONS);
     const address = text(fd, "address", "주소", { max: 120, optional: true });
 
-    const existing = get<{ id: number }>("SELECT id FROM hospitals WHERE name = ? AND region = ?", name, region);
+    const existing = await get<{ id: number }>("SELECT id FROM hospitals WHERE name = ? AND region = ?", name, region);
     if (existing) throw new FormError("같은 지역에 같은 이름의 병원·센터가 이미 등록되어 있습니다. 검색해 보세요.");
 
-    id = run(
-      "INSERT INTO hospitals (name, type, region, address, created_by) VALUES (?, ?, ?, ?, ?)",
-      name,
-      type,
-      region,
-      address || null,
-      user.id,
+    id = (
+      await run(
+        "INSERT INTO hospitals (name, type, region, address, created_by) VALUES (?, ?, ?, ?, ?)",
+        name,
+        type,
+        region,
+        address || null,
+        user.id,
+      )
     ).id;
   } catch (e) {
     return toFormState(e);
@@ -38,8 +40,8 @@ export async function createHospital(_prev: FormState, fd: FormData): Promise<Fo
 export async function createReview(hospitalId: number, _prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser(`/hospitals/${hospitalId}/review`);
   try {
-    if (!get("SELECT 1 FROM hospitals WHERE id = ?", hospitalId)) throw new FormError("병원을 찾을 수 없습니다.");
-    if (get("SELECT 1 FROM reviews WHERE hospital_id = ? AND user_id = ?", hospitalId, user.id)) {
+    if (!(await get("SELECT 1 FROM hospitals WHERE id = ?", hospitalId))) throw new FormError("병원을 찾을 수 없습니다.");
+    if (await get("SELECT 1 FROM reviews WHERE hospital_id = ? AND user_id = ?", hospitalId, user.id)) {
       throw new FormError("이 병원에는 이미 리뷰를 작성했습니다.");
     }
     const status = choice(fd, "status", "재직 상태", ["재직 중", "퇴사"] as const);
@@ -67,7 +69,7 @@ export async function createReview(hospitalId: number, _prev: FormState, fd: For
     if (gate) return gate;
     const showProfession = fd.get("hide_profession") === "on" ? 0 : 1;
 
-    run(
+    await run(
       `INSERT INTO reviews (hospital_id, user_id, profession, status, rating_overall, rating_pay, rating_worklife,
                             rating_culture, rating_growth, rating_management, title, pros, cons, advice,
                             recommend, team_climate, leave_usage, parental_leave, overtime, show_profession)

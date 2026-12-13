@@ -1,5 +1,5 @@
 import "server-only";
-import { all, run } from "./db";
+import { all, db, type Q } from "./db";
 
 /** 운영자 작업 종류. 화면(/admin/log)에 보이는 이름과 함께 둔다. */
 export const ADMIN_ACTIONS = {
@@ -13,14 +13,15 @@ export const ADMIN_ACTIONS = {
 } as const;
 export type AdminAction = keyof typeof ADMIN_ACTIONS;
 
-export function logAdmin(
+export async function logAdmin(
   admin: { id: number; nickname: string },
   action: AdminAction,
   targetType: string | null = null,
   targetId: number | null = null,
+  q: Q = db,
 ) {
   try {
-    run(
+    await q.run(
       "INSERT INTO admin_log (admin_id, admin_name, action, target_type, target_id) VALUES (?, ?, ?, ?, ?)",
       admin.id,
       admin.nickname,
@@ -43,7 +44,7 @@ export type AdminLogEntry = {
   created_at: string;
 };
 
-export function recentAdminLog(limit = 200) {
+export async function recentAdminLog(limit = 200) {
   return all<AdminLogEntry>(
     "SELECT id, admin_name, action, target_type, target_id, created_at FROM admin_log ORDER BY id DESC LIMIT ?",
     limit,

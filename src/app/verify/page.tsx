@@ -12,7 +12,7 @@ import { cancelLicense, submitLicense } from "@/app/actions/verify";
 import { isMember, requireLogin } from "@/lib/auth";
 import { latestLicenseCheck } from "@/lib/queries";
 import { formatDate, parseDbDate } from "@/lib/format";
-import { LICENSE_PENDING_DAYS } from "@/lib/constants";
+import { LICENSE_PENDING_DAYS, LICENSE_MAX_LABEL } from "@/lib/constants";
 
 export const metadata: Metadata = { title: "면허 확인" };
 
@@ -30,7 +30,7 @@ function SubmitForm({ profession, submitLabel }: { profession: string; submitLab
           <li>
             · <b>주민등록번호는 가려 주세요.</b> 확인에 필요하지 않아요.
           </li>
-          <li>· JPG·PNG·WebP 사진이나 PDF, 10MB 이하</li>
+          <li>· JPG·PNG·WebP 사진이나 PDF (PDF는 {LICENSE_MAX_LABEL} 이하)</li>
         </ul>
         <LicenseFileInput />
       </div>
@@ -58,7 +58,7 @@ function SubmitForm({ profession, submitLabel }: { profession: string; submitLab
 export default async function VerifyPage() {
   const user = await requireLogin("/verify");
   if (isMember(user)) redirect("/me");
-  const last = latestLicenseCheck(user.id);
+  const last = await latestLicenseCheck(user.id);
   const pending = user.verify_status === "pending" && last?.status === "pending" ? last : null;
   const rejected = user.verify_status === "rejected" && last?.status === "rejected" ? last : null;
   const expired = user.verify_status === "unverified" && last?.status === "expired" ? last : null;

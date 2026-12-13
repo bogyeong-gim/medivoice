@@ -19,7 +19,7 @@ export async function createPost(_prev: FormState, fd: FormData): Promise<FormSt
     const body = text(fd, "body", "내용", { min: 5, max: 5000 });
     const gate = personalInfoGate(fd, findPersonalInfo(`${title}\n${body}`));
     if (gate) return gate;
-    id = run("INSERT INTO posts (board, user_id, title, body) VALUES (?, ?, ?, ?)", board, user.id, title, body).id;
+    id = (await run("INSERT INTO posts (board, user_id, title, body) VALUES (?, ?, ?, ?)", board, user.id, title, body)).id;
   } catch (e) {
     return toFormState(e);
   }
@@ -30,11 +30,11 @@ export async function createPost(_prev: FormState, fd: FormData): Promise<FormSt
 export async function createComment(postId: number, _prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser(`/community/post/${postId}`);
   try {
-    if (!get("SELECT 1 FROM posts WHERE id = ?", postId)) throw new FormError("게시글을 찾을 수 없습니다.");
+    if (!(await get("SELECT 1 FROM posts WHERE id = ?", postId))) throw new FormError("게시글을 찾을 수 없습니다.");
     const body = text(fd, "body", "댓글", { min: 1, max: 1000 });
     const gate = personalInfoGate(fd, findPersonalInfo(body));
     if (gate) return gate;
-    run("INSERT INTO comments (post_id, user_id, body) VALUES (?, ?, ?)", postId, user.id, body);
+    await run("INSERT INTO comments (post_id, user_id, body) VALUES (?, ?, ?)", postId, user.id, body);
   } catch (e) {
     return toFormState(e);
   }
@@ -44,8 +44,8 @@ export async function createComment(postId: number, _prev: FormState, fd: FormDa
 
 export async function toggleLike(postId: number) {
   const user = await requireUser(`/community/post/${postId}`);
-  if (!get("SELECT 1 FROM posts WHERE id = ?", postId)) return;
-  const removed = run("DELETE FROM post_likes WHERE post_id = ? AND user_id = ?", postId, user.id).changes;
-  if (!removed) run("INSERT INTO post_likes (post_id, user_id) VALUES (?, ?)", postId, user.id);
+  if (!(await get("SELECT 1 FROM posts WHERE id = ?", postId))) return;
+  const removed = (await run("DELETE FROM post_likes WHERE post_id = ? AND user_id = ?", postId, user.id)).changes;
+  if (!removed) await run("INSERT OR IGNORE INTO post_likes (post_id, user_id) VALUES (?, ?)", postId, user.id);
   revalidatePath(`/community/post/${postId}`);
 }

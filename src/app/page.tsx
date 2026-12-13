@@ -44,20 +44,27 @@ function ShieldIcon() {
 
 export default async function Home() {
   const user = await getCurrentUser();
-  const unlocked = user ? hasContributed(user.id) : false;
-  const stats = siteStats();
-  const reviews = recentReviews(6);
-  const salaries = salaryByProfession().slice(0, 6);
-  const posts = hotPosts(4);
+  const [unlocked, stats, reviews, allSalaries, posts] = await Promise.all([
+    user ? hasContributed(user.id) : false,
+    siteStats(),
+    recentReviews(6),
+    salaryByProfession(),
+    hotPosts(4),
+  ]);
+  const salaries = allSalaries.slice(0, 6);
 
   // 첫 화면 카드: 가장 최근에 리뷰가 등록된 병원
   const featuredId = reviews[0]?.hospital_id;
-  const featured = featuredId
-    ? { hospital: getHospital(featuredId)!, summary: getRatingSummary(featuredId), policies: getPolicySummary(featuredId) }
-    : null;
   // 큰 인용 카드: 첫 화면 카드와 다른 병원의 최근 리뷰 (없으면 최근 리뷰)
   const quote = reviews.find((r) => r.hospital_id !== featuredId) ?? reviews[0];
-  const quoteSummary = quote ? getRatingSummary(quote.hospital_id) : null;
+  const [featured, quoteSummary] = await Promise.all([
+    featuredId
+      ? Promise.all([getHospital(featuredId), getRatingSummary(featuredId), getPolicySummary(featuredId)]).then(
+          ([hospital, summary, policies]) => ({ hospital: hospital!, summary, policies }),
+        )
+      : null,
+    quote ? getRatingSummary(quote.hospital_id) : null,
+  ]);
   const others = reviews.filter((r) => r.id !== quote?.id).slice(0, 3);
   const maxSalary = Math.max(...salaries.map((s) => s.avg), 1);
 

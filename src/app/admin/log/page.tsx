@@ -26,7 +26,7 @@ function targetLabel(type: string | null, id: number | null) {
 
 export default async function AdminLogPage() {
   await requireAdmin();
-  const log = recentAdminLog();
+  const log = await recentAdminLog();
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">

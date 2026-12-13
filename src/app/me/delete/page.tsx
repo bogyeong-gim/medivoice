@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "회원 탈퇴" };
 export default async function DeleteAccountPage() {
   // 면허 확인을 마치지 않은 사람도 탈퇴할 수 있어야 하므로 로그인만 확인한다.
   const user = await requireLogin("/me/delete");
-  const c = myContentCounts(user.id);
+  const c = await myContentCounts(user.id);
   const items = [
     ["계정", `닉네임(${user.nickname}), 직종, 경력, 근무 지역`],
     ["리뷰", `${c.reviews}건`],

@@ -29,7 +29,7 @@ function hashToken(token: string) {
 export async function createSession(userId: number) {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  run(
+  await run(
     "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
     hashToken(token),
     userId,
@@ -47,7 +47,7 @@ export async function createSession(userId: number) {
 export async function destroySession() {
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
-  if (token) run("DELETE FROM sessions WHERE token_hash = ?", hashToken(token));
+  if (token) await run("DELETE FROM sessions WHERE token_hash = ?", hashToken(token));
   store.delete(COOKIE_NAME);
 }
 
@@ -55,15 +55,39 @@ export async function destroySession() {
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
-  const user = get<CurrentUser>(
+  const user = await get<CurrentUser>(
     `SELECT u.id, u.nickname, u.profession, u.career_years, u.region, u.is_admin, u.verify_status
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?`,
     hashToken(token),
     new Date().toISOString(),
   );
-  return user ?? null;
+  if (!user) return null;
+  if (isBootstrapAdmin(user.nickname) && (!user.is_admin || user.verify_status !== "approved")) {
+    await run(
+      `UPDATE users SET is_admin = 1, verify_status = 'approved', verified_at = COALESCE(verified_at, datetime('now'))
+        WHERE id = ?`,
+      user.id,
+    );
+    return { ...user, is_admin: 1, verify_status: "approved" };
+  }
+  return user;
 });
+
+/**
+ * 첫 운영자 지정 (배포한 서버에서 명령을 실행하기 어려울 때). Vercel 환경 변수 ADMIN_NICKNAMES에 닉네임을 적으면
+ * 그 계정이 다음 요청 때 운영자가 되고 면허 확인도 끝난 것으로 처리된다 (scripts/admin.mts와 같은 결과).
+ * 다른 사람이 그 닉네임으로 먼저 가입하지 못하도록, 반드시 내가 가입한 뒤에 적는다. 지정이 끝나면 지워도 된다.
+ */
+function isBootstrapAdmin(nickname: string) {
+  const list = process.env.ADMIN_NICKNAMES;
+  if (!list) return false;
+  return list
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .includes(nickname);
+}
 
 /** 면허 확인까지 끝나 가입이 완료된 회원인지. */
 export function isMember(user: CurrentUser | null): boolean {
@@ -101,8 +125,8 @@ export async function requireAdmin(): Promise<CurrentUser> {
 }
 
 /** 기여 후 열람: 리뷰나 연봉을 1건 이상 등록한 사용자인지. */
-export function hasContributed(userId: number): boolean {
-  const row = get<{ n: number }>(
+export async function hasContributed(userId: number): Promise<boolean> {
+  const row = await get<{ n: number }>(
     `SELECT (SELECT COUNT(*) FROM reviews WHERE user_id = ?) +
             (SELECT COUNT(*) FROM salaries WHERE user_id = ?) AS n`,
     userId,
