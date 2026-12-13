@@ -12,7 +12,7 @@ export default async function NewHospitalPage() {
   return (
     <div className="mx-auto max-w-lg">
       <h1 className="mb-1 text-2xl font-bold">병원·센터 등록</h1>
-      <p className="mb-5 text-sm text-slate-500">
+      <p className="mb-5 text-sm text-ink-500">
         찾는 곳이 없다면 등록해 주세요. 병원뿐 아니라 운동재활·필라테스 센터, 아동발달센터도 등록할 수 있고, 등록 후
         바로 리뷰를 쓸 수 있어요.
       </p>

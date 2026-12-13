@@ -17,16 +17,16 @@ export default async function NewSalaryPage({ searchParams }: { searchParams: Pr
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-1 text-2xl font-bold">연봉·처우 등록</h1>
-      <p className="mb-5 text-sm text-slate-500">
+      <p className="mb-5 text-sm text-ink-500">
         익명으로 저장되며, 등록하면 모든 연봉·리뷰 정보를 열람할 수 있어요.
       </p>
-      <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+      <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-900">
         <p className="font-semibold">이렇게 공개돼요</p>
-        <p className="mt-1 text-teal-800">
+        <p className="mt-1 text-brand-800">
           직종 · 경력 구간(예: 3~5년) · 연봉 · 근무 조건만 보여요. 닉네임과 정확한 연차는 공개되지 않아요.
         </p>
         <p className="mt-2 font-semibold">병원이 알게 될까 걱정된다면</p>
-        <p className="mt-1 text-teal-800">
+        <p className="mt-1 text-brand-800">
           근로계약서에 급여 비공개 조항이 있거나 이 병원에 같은 직종이 혼자라면, 병원을 선택하지 말고 지역·유형만
           입력하세요. 병원과 연결되지 않고 지역·직종별 통계에만 반영돼요.
         </p>

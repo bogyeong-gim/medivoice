@@ -15,7 +15,7 @@ export default function CommunityPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">커뮤니티</h1>
-          <p className="text-sm text-slate-500">직종 · 닉네임만 공개되는 익명 라운지</p>
+          <p className="text-sm text-ink-500">직종 · 닉네임만 공개되는 익명 라운지</p>
         </div>
         <Link href="/community/write" className="btn-primary">
           글쓰기
@@ -27,7 +27,7 @@ export default function CommunityPage() {
           <Link
             key={b.slug}
             href={`/community/${b.slug}`}
-            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:border-teal-400 hover:text-teal-700"
+            className="rounded-full border border-ink-200 bg-white px-3 py-1.5 text-sm text-ink-700 hover:border-brand-400 hover:text-brand-700"
           >
             {b.name}
           </Link>

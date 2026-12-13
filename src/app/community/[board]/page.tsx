@@ -27,11 +27,11 @@ export default async function BoardPage({ params, searchParams }: Props) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/community" className="text-sm text-teal-700 hover:underline">
+          <Link href="/community" className="text-sm text-brand-700 hover:underline">
             ← 커뮤니티
           </Link>
           <h1 className="mt-1 text-2xl font-bold">{board.name}</h1>
-          <p className="text-sm text-slate-500">{board.desc}</p>
+          <p className="text-sm text-ink-500">{board.desc}</p>
         </div>
         <Link href={`/community/write?board=${board.slug}`} className="btn-primary">
           글쓰기
@@ -46,7 +46,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
             <Link
               key={p}
               href={`/community/${board.slug}?page=${p}`}
-              className={`rounded-lg px-3 py-1.5 ${p === page ? "bg-teal-600 text-white" : "bg-white text-slate-600 hover:bg-slate-100"}`}
+              className={`rounded-lg px-3 py-1.5 ${p === page ? "bg-brand-600 text-white" : "bg-white text-ink-600 hover:bg-ink-100"}`}
             >
               {p}
             </Link>

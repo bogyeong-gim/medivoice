@@ -69,7 +69,12 @@ export type RatingSummary = {
   management: number | null;
   /** 추천 응답 중 '추천'의 비율 (0~1). 응답이 없으면 null */
   recommend_rate: number | null;
+  /** 추천 여부에 답한 사람 수 */
   recommend_count: number;
+  /** 그중 '추천'이라고 답한 사람 수 */
+  recommend_yes: number;
+  /** 가장 최근 리뷰 작성 시각. 리뷰가 없으면 null */
+  latest: string | null;
 };
 
 export function getRatingSummary(hospitalId: number) {
@@ -77,15 +82,27 @@ export function getRatingSummary(hospitalId: number) {
     `SELECT COUNT(*) AS count, AVG(rating_overall) AS overall, AVG(rating_pay) AS pay,
             AVG(rating_worklife) AS worklife, AVG(rating_culture) AS culture,
             AVG(rating_growth) AS growth, AVG(rating_management) AS management,
-            AVG(recommend) AS recommend_rate, COUNT(recommend) AS recommend_count
+            AVG(recommend) AS recommend_rate, COUNT(recommend) AS recommend_count,
+            IFNULL(SUM(recommend), 0) AS recommend_yes, MAX(created_at) AS latest
        FROM reviews WHERE hospital_id = ?`,
     hospitalId,
+  )!;
+}
+
+/** 홈 첫 화면의 근거 줄: 전체 리뷰·연봉 수와 마지막으로 등록된 시각 */
+export function siteStats() {
+  return get<{ reviews: number; salaries: number; updated_at: string | null }>(
+    `SELECT (SELECT COUNT(*) FROM reviews) AS reviews,
+            (SELECT COUNT(*) FROM salaries) AS salaries,
+            (SELECT MAX(created_at) FROM (SELECT created_at FROM reviews UNION ALL SELECT created_at FROM salaries))
+              AS updated_at`,
   )!;
 }
 
 export type PolicyDistribution = {
   key: PolicyKey;
   label: string;
+  short: string;
   total: number;
   counts: { value: string; tone: PolicyTone; count: number }[];
 };
@@ -99,7 +116,7 @@ export function getPolicySummary(hospitalId: number): PolicyDistribution[] {
   );
   return POLICY_FIELDS.map((f) => {
     const counts = f.options.map((o) => ({ ...o, count: rows.filter((r) => r[f.key] === o.value).length }));
-    return { key: f.key, label: f.label, total: counts.reduce((sum, c) => sum + c.count, 0), counts };
+    return { key: f.key, label: f.label, short: f.short, total: counts.reduce((sum, c) => sum + c.count, 0), counts };
   });
 }
 
@@ -139,8 +156,8 @@ export function hasReviewed(hospitalId: number, userId: number) {
 }
 
 export function recentReviews(limit = 5) {
-  return all<Review & { hospital_id: number; hospital_name: string }>(
-    `SELECT ${REVIEW_COLUMNS}, h.id AS hospital_id, h.name AS hospital_name
+  return all<Review & { hospital_id: number; hospital_name: string; hospital_type: string }>(
+    `SELECT ${REVIEW_COLUMNS}, h.id AS hospital_id, h.name AS hospital_name, h.type AS hospital_type
        FROM reviews r JOIN hospitals h ON h.id = r.hospital_id
       ORDER BY r.id DESC LIMIT ?`,
     limit,

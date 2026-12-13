@@ -30,11 +30,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-ink-500">
         {hospital.region} · {hospital.type}
       </p>
       <h1 className="mb-1 text-2xl font-bold">{hospital.name} 리뷰 쓰기</h1>
-      <p className="mb-5 text-sm text-slate-500">
+      <p className="mb-5 text-sm text-ink-500">
         닉네임은 공개되지 않아요. <b>직종({user.profession}) · 재직 상태 · 작성 월</b>만 표시되며, 직종도 숨길 수 있어요.
       </p>
       <Card>
@@ -49,17 +49,17 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             </div>
           </Field>
 
-          <div className="space-y-3 rounded-xl bg-slate-50 p-4">
+          <div className="space-y-3 rounded-xl bg-ink-50 p-4">
             <StarInput name="rating_overall" label="총점" />
             {RATING_FIELDS.map((f) => (
               <StarInput key={f.key} name={f.key} label={f.label} />
             ))}
           </div>
 
-          <div className="space-y-4 rounded-xl bg-slate-50 p-4">
+          <div className="space-y-4 rounded-xl bg-ink-50 p-4">
             <div>
-              <p className="font-semibold text-slate-800">근무 환경</p>
-              <p className="text-xs text-slate-500">
+              <p className="font-semibold text-ink-800">근무 환경</p>
+              <p className="text-xs text-ink-500">
                 면접에서 묻기 어려워 입사 전에는 알기 힘든 것들이에요. 다음 사람을 위해 답해 주세요.
               </p>
             </div>
@@ -92,11 +92,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             <textarea name="advice" maxLength={1000} className="input min-h-20" />
           </Field>
 
-          <label className="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-sm">
+          <label className="flex items-start gap-2 rounded-xl border border-ink-200 p-3 text-sm">
             <input type="checkbox" name="hide_profession" className="mt-1" />
             <span>
               <b>직종 숨기기</b>
-              <span className="block text-xs text-slate-500">
+              <span className="block text-xs text-ink-500">
                 이 병원에 같은 직종이 1~2명뿐이라면 체크하세요. 리뷰에 직종 대신 ‘직종 비공개’로 표시됩니다.
               </span>
             </span>

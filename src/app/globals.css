@@ -1,27 +1,80 @@
 @import "tailwindcss";
 
+/*
+ * 디자인 토큰. 브랜드는 짙은 초록 한 가지(brand-600)를 버튼·링크·막대에 쓰고,
+ * 회색은 푸른 기가 적은 ink 단계를 쓴다. 상태 색(좋음/주의/나쁨)은 components/Policy.tsx에만 있다.
+ */
+@theme {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo",
+    "Malgun Gothic", sans-serif;
+
+  --color-brand-50: #eef6f3;
+  --color-brand-100: #d6eae3;
+  --color-brand-200: #add3c7;
+  --color-brand-300: #7db6a6;
+  --color-brand-400: #4a9481;
+  --color-brand-500: #1f725f;
+  --color-brand-600: #0c5547;
+  --color-brand-700: #0a483c;
+  --color-brand-800: #083b31;
+  --color-brand-900: #062e26;
+  --color-brand-950: #041d18;
+
+  --color-ink-50: #f4f5f3;
+  --color-ink-100: #eef0f1;
+  --color-ink-200: #e3e6e8;
+  --color-ink-300: #c5cbcf;
+  --color-ink-400: #7a8288;
+  --color-ink-500: #5f676d;
+  --color-ink-600: #4a5258;
+  --color-ink-700: #3a4247;
+  --color-ink-800: #2a3136;
+  --color-ink-900: #15191c;
+  --color-ink-950: #0d1012;
+}
+
 :root {
   color-scheme: light;
 }
 
 body {
-  background: #f8fafc;
-  color: #0f172a;
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  background: var(--color-ink-50);
+  color: var(--color-ink-900);
   word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+@layer base {
+  :where(a, button, summary):focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }
 
 @layer components {
+  /* 페이지 본문 폭. 가장자리까지 배경을 까는 화면(홈·병원 상세)은 최상위 요소에 .bleed를 붙여 빠져나간다. */
+  .site-main {
+    @apply mx-auto w-full max-w-[75rem] px-4 pt-8 pb-14 sm:px-6 lg:px-10;
+  }
+  .site-main:has(> .bleed) {
+    @apply max-w-none p-0;
+  }
+  /* .bleed 화면 안에서 본문 폭을 맞출 때 */
+  .container-x {
+    @apply mx-auto w-full max-w-[75rem] px-4 sm:px-6 lg:px-10;
+  }
+
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100;
+    @apply w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-[15px] text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
   }
   textarea.input {
     @apply min-h-28 leading-relaxed;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-5 text-[15px] font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50;
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-ink-300 bg-white px-5 text-[15px] font-semibold text-ink-800 transition hover:bg-ink-50;
   }
 }

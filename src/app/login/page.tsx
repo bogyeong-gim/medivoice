@@ -23,9 +23,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </Field>
         </ActionForm>
       </Card>
-      <p className="mt-4 text-center text-sm text-slate-500">
+      <p className="mt-4 text-center text-sm text-ink-500">
         처음이신가요?{" "}
-        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="text-teal-700 hover:underline">
+        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="text-brand-700 hover:underline">
           회원가입
         </Link>
       </p>

@@ -13,7 +13,7 @@ export default async function WritePage({ searchParams }: { searchParams: Promis
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-1 text-2xl font-bold">글쓰기</h1>
-      <p className="mb-5 text-sm text-slate-500">
+      <p className="mb-5 text-sm text-ink-500">
         <b>
           {user.profession} · {user.nickname}
         </b>{" "}

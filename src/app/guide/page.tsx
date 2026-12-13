@@ -25,12 +25,12 @@ function NumberedList({ items }: { items: string[][] }) {
     <ol className="space-y-4">
       {items.map(([title, desc], i) => (
         <li key={title} className="flex gap-3">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
             {i + 1}
           </span>
           <div>
             <p className="font-semibold">{title}</p>
-            <p className="text-sm text-slate-600">{desc}</p>
+            <p className="text-sm text-ink-600">{desc}</p>
           </div>
         </li>
       ))}
@@ -50,7 +50,7 @@ export default function GuidePage() {
 
       <section id="privacy" className="scroll-mt-20">
         <h2 className="mb-1 text-xl font-bold">작성자 보호</h2>
-        <p className="mb-4 text-sm text-slate-500">병원이 작성자를 알아내지 못하도록 이렇게 설계했어요.</p>
+        <p className="mb-4 text-sm text-ink-500">병원이 작성자를 알아내지 못하도록 이렇게 설계했어요.</p>
         <Card>
           <NumberedList items={PRIVACY} />
         </Card>

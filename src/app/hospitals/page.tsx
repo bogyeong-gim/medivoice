@@ -21,7 +21,7 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">병원 리뷰</h1>
-          <p className="text-sm text-slate-500">병원·재활센터에서 직접 일해본 의료인들의 솔직한 평가</p>
+          <p className="text-sm text-ink-500">병원·재활센터에서 직접 일해본 의료인들의 솔직한 평가</p>
         </div>
         <Link href="/hospitals/new" className="btn-secondary">
           + 병원·센터 등록
@@ -40,7 +40,7 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
       {hospitals.length === 0 ? (
         <Empty>
           검색 결과가 없어요.{" "}
-          <Link href="/hospitals/new" className="text-teal-700 underline">
+          <Link href="/hospitals/new" className="text-brand-700 underline">
             병원·센터를 직접 등록
           </Link>
           하고 첫 리뷰를 남겨보세요.
@@ -51,12 +51,12 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
             <li key={h.id}>
               <Link
                 href={`/hospitals/${h.id}`}
-                className="block rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-teal-400 hover:shadow-sm"
+                className="block rounded-2xl border border-ink-200 bg-white p-4 transition hover:border-brand-400 hover:shadow-sm"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-slate-900">{h.name}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="font-semibold text-ink-900">{h.name}</p>
+                    <p className="mt-0.5 text-xs text-ink-500">
                       {h.address ?? h.region} · {h.type}
                     </p>
                   </div>
@@ -67,7 +67,7 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
                 </div>
                 <div className="mt-3 flex gap-2">
                   <Badge>리뷰 {h.review_count}</Badge>
-                  <Badge tone="teal">연봉 {h.salary_count}</Badge>
+                  <Badge tone="brand">연봉 {h.salary_count}</Badge>
                   {h.recommend_rate != null && <Badge>추천 {Math.round(h.recommend_rate * 100)}%</Badge>}
                 </div>
               </Link>

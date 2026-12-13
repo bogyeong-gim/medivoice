@@ -13,7 +13,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto max-w-md">
       <h1 className="mb-1 text-2xl font-bold">회원가입</h1>
-      <p className="mb-5 text-sm text-slate-500">
+      <p className="mb-5 text-sm text-ink-500">
         닉네임과 직종만 공개됩니다. 실명·연락처·IP는 수집하지 않아요.
       </p>
       <Card>
@@ -39,10 +39,10 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
           <Field label="근무 지역">
             <Select name="region" options={REGIONS} placeholder="선택" required />
           </Field>
-          <label className="flex items-start gap-2 text-sm text-slate-600">
+          <label className="flex items-start gap-2 text-sm text-ink-600">
             <input type="checkbox" name="agree" className="mt-1" required />
             <span>
-              <Link href="/guide" className="text-teal-700 underline" target="_blank">
+              <Link href="/guide" className="text-brand-700 underline" target="_blank">
                 이용 규칙
               </Link>
               (환자 정보 게시 금지, 특정인 비방 금지)에 동의합니다.
@@ -53,9 +53,9 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
           </p>
         </ActionForm>
       </Card>
-      <p className="mt-4 text-center text-sm text-slate-500">
+      <p className="mt-4 text-center text-sm text-ink-500">
         이미 계정이 있나요?{" "}
-        <Link href={`/login?next=${encodeURIComponent(next)}`} className="text-teal-700 hover:underline">
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className="text-brand-700 hover:underline">
           로그인
         </Link>
       </p>

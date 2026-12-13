@@ -68,6 +68,7 @@ export const POLICY_FIELDS = [
   {
     key: "team_climate",
     label: "동료 분위기",
+    short: "동료",
     question: "함께 일하는 사람들 분위기는 어땠나요?",
     options: [
       { value: "서로 돕는 분위기", tone: "good" },
@@ -78,6 +79,7 @@ export const POLICY_FIELDS = [
   {
     key: "leave_usage",
     label: "연차·휴가 사용",
+    short: "연차",
     question: "연차·휴가를 원할 때 쓸 수 있었나요?",
     options: [
       { value: "자유롭게 사용", tone: "good" },
@@ -88,6 +90,7 @@ export const POLICY_FIELDS = [
   {
     key: "parental_leave",
     label: "육아휴직·출산휴가",
+    short: "육아휴직",
     question: "육아휴직·출산휴가를 실제로 쓴 사람이 있었나요?",
     options: [
       { value: "쓴 사람 있음", tone: "good" },
@@ -99,6 +102,7 @@ export const POLICY_FIELDS = [
   {
     key: "overtime",
     label: "퇴근 시간",
+    short: "퇴근",
     question: "정해진 시간에 퇴근할 수 있었나요?",
     options: [
       { value: "대부분 정시 퇴근", tone: "good" },
@@ -109,6 +113,8 @@ export const POLICY_FIELDS = [
 ] as const satisfies readonly {
   key: string;
   label: string;
+  /** 리뷰 카드처럼 좁은 곳에 쓰는 짧은 이름 */
+  short: string;
   question: string;
   options: readonly { value: string; tone: PolicyTone }[];
 }[];

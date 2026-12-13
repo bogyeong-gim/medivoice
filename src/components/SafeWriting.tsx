@@ -29,16 +29,16 @@ export function SafeWritingTips({ compact = false }: { compact?: boolean }) {
         {TIPS.map((t) => (
           <li key={t.title}>
             <p className={compact ? "font-medium" : "font-semibold"}>{t.title}</p>
-            <p className={compact ? "text-xs text-amber-800" : "text-sm text-slate-600"}>{t.desc}</p>
+            <p className={compact ? "text-xs text-amber-800" : "text-sm text-ink-600"}>{t.desc}</p>
             {t.bad && t.good && (
-              <p className={`mt-1 text-xs ${compact ? "text-amber-800" : "text-slate-600"}`}>
-                <span className="text-red-600">✕</span> “{t.bad}” → <span className="text-teal-700">○</span> “{t.good}”
+              <p className={`mt-1 text-xs ${compact ? "text-amber-800" : "text-ink-600"}`}>
+                <span className="text-red-600">✕</span> “{t.bad}” → <span className="text-brand-700">○</span> “{t.good}”
               </p>
             )}
           </li>
         ))}
       </ul>
-      <p className={`mt-3 text-xs ${compact ? "text-amber-700" : "text-slate-400"}`}>
+      <p className={`mt-3 text-xs ${compact ? "text-amber-700" : "text-ink-400"}`}>
         일반적인 안내이며 법률 자문을 대신하지 않습니다.
       </p>
     </div>
