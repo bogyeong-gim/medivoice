@@ -58,7 +58,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
 
           <div className="space-y-4 rounded-xl bg-slate-50 p-4">
             <div>
-              <p className="font-semibold text-slate-800">근무 제도</p>
+              <p className="font-semibold text-slate-800">근무 환경</p>
               <p className="text-xs text-slate-500">
                 면접에서 묻기 어려워 입사 전에는 알기 힘든 것들이에요. 다음 사람을 위해 답해 주세요.
               </p>

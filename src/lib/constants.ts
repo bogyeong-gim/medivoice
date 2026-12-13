@@ -21,6 +21,10 @@ export const HOSPITAL_TYPES = [
   "정형외과의원",
   "통증의학과의원",
   "기타 의원",
+  // 병원 밖에서 일하는 치료사도 많다 (인터뷰: 운동재활센터·필라테스 센터 근무).
+  "운동재활·필라테스 센터",
+  "아동발달센터",
+  "기타 기관",
 ] as const;
 
 export const REGIONS = [
@@ -57,10 +61,20 @@ export const RATING_FIELDS = [
 export type PolicyTone = "good" | "warn" | "bad" | "unknown";
 
 /**
- * 근무 제도 체크. 면접에서 묻기 어려워 입사 전에 알기 힘든 것들을 리뷰 작성자가 객관식으로 답한다.
- * 값(value)은 DB에 그대로 저장되므로 바꿀 때는 기존 데이터도 함께 옮겨야 한다.
+ * 근무 환경 체크. 면접에서 묻기 어려워 입사 전에 알기 힘든 것들을 리뷰 작성자가 객관식으로 답한다.
+ * key는 reviews 테이블의 컬럼 이름이고, 값(value)은 DB에 그대로 저장되므로 바꿀 때는 기존 데이터도 함께 옮겨야 한다.
  */
 export const POLICY_FIELDS = [
+  {
+    key: "team_climate",
+    label: "동료 분위기",
+    question: "함께 일하는 사람들 분위기는 어땠나요?",
+    options: [
+      { value: "서로 돕는 분위기", tone: "good" },
+      { value: "각자 일만 하는 편", tone: "warn" },
+      { value: "텃세·갈등이 심함", tone: "bad" },
+    ],
+  },
   {
     key: "leave_usage",
     label: "연차·휴가 사용",
@@ -100,6 +114,21 @@ export const POLICY_FIELDS = [
 }[];
 
 export type PolicyKey = (typeof POLICY_FIELDS)[number]["key"];
+
+/**
+ * 연봉 등록 때 체크하는 처우·복지. 값은 salaries.benefit_items에 JSON 배열로 저장된다.
+ * 4대보험·퇴직금은 법적 의무지만, 프리랜서 계약이 많은 센터나 '퇴직금 포함 연봉' 계약에서는 빠지기도 해서 함께 묻는다.
+ */
+export const BENEFIT_ITEMS = [
+  "4대보험 가입",
+  "퇴직금 (연봉과 별도)",
+  "식대 지원",
+  "교육·세미나비 지원",
+  "상여금·명절 보너스",
+  "경조사 지원",
+] as const;
+
+export type BenefitItem = (typeof BENEFIT_ITEMS)[number];
 
 /** 연봉은 정확한 연차 대신 구간으로만 보여준다 (작성자 특정 방지). */
 export const CAREER_BANDS = [

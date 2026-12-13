@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Badge, Card, Empty, LockedNotice, SectionTitle, Stars } from "@/components/ui";
 import { PolicyBar, PolicyChip } from "@/components/Policy";
+import { BenefitSummaryList, WageNote, WageRatio } from "@/components/Salary";
 import { getCurrentUser, hasContributed } from "@/lib/auth";
 import {
+  benefitSummary,
   getHospital,
   getPolicySummary,
   getRatingSummary,
@@ -21,7 +23,7 @@ type Props = { params: Promise<{ id: string }> };
 /** 기여하지 않은 사용자에게 공개하는 리뷰 수 */
 const FREE_REVIEWS = 1;
 
-/** 리뷰 한 건의 근무 제도 응답 (기능 추가 전 리뷰는 비어 있다) */
+/** 리뷰 한 건의 근무 환경 응답 (기능 추가 전 리뷰는 비어 있다) */
 function reviewPolicies(r: Review) {
   return POLICY_FIELDS.flatMap((f) => {
     const opt = f.options.find((o) => o.value === r[f.key]);
@@ -52,6 +54,7 @@ export default async function HospitalPage({ params }: Props) {
   const policies = getPolicySummary(hospital.id);
   const reviews = listReviews(hospital.id);
   const salaries = listHospitalSalaries(hospital.id);
+  const benefits = benefitSummary(salaries);
   const visibleReviews = unlocked ? reviews : reviews.slice(0, FREE_REVIEWS);
   const lockedReviews = unlocked ? [] : reviews.slice(FREE_REVIEWS);
   const here = `/hospitals/${hospital.id}`;
@@ -121,11 +124,11 @@ export default async function HospitalPage({ params }: Props) {
       </Card>
 
       <Card>
-        <SectionTitle title="근무 제도" />
+        <SectionTitle title="근무 환경" />
         <p className="-mt-2 mb-4 text-sm text-slate-500">
-          면접에서 묻기 어려운 것들, 이 병원에서 일해본 사람들의 응답이에요.
+          면접에서 묻기 어려운 것들, 이곳에서 일해본 사람들의 응답이에요.
         </p>
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2">
           {policies.map((p) => (
             <PolicyBar key={p.key} item={p} />
           ))}
@@ -134,40 +137,53 @@ export default async function HospitalPage({ params }: Props) {
 
       <section id="salaries">
         <Card>
-          <SectionTitle title={`이 병원 연봉·처우 (${salaries.length})`} />
+          <SectionTitle title={`연봉·처우 (${salaries.length})`} />
           {salaries.length === 0 ? (
             <Empty>아직 등록된 연봉 정보가 없어요.</Empty>
           ) : unlocked ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="text-xs text-slate-500">
-                  <tr className="border-b border-slate-100">
-                    <th className="py-2">직종</th>
-                    <th>경력</th>
-                    <th>연봉</th>
-                    <th>인센티브</th>
-                    <th>주 근무</th>
-                    <th>일 환자</th>
-                    <th>기준</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {salaries.map((s) => (
-                    <tr key={s.id} className="border-b border-slate-50">
-                      <td className="py-2">{s.profession}</td>
-                      <td>{careerBand(s.career_years)}</td>
-                      <td className="font-semibold">{manwon(s.annual_salary)}</td>
-                      <td>
-                        {s.incentive_type}
-                        {s.per_case_incentive != null && ` (${won(s.per_case_incentive)}/건)`}
-                      </td>
-                      <td>{s.weekly_hours ? `${s.weekly_hours}시간` : "-"}</td>
-                      <td>{s.daily_patients ? `${s.daily_patients}명` : "-"}</td>
-                      <td>{s.base_year}</td>
+            <div className="space-y-5">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm [&_td]:pr-4 [&_th]:pr-4">
+                  <thead className="text-xs text-slate-500">
+                    <tr className="border-b border-slate-100">
+                      <th className="py-2">직종</th>
+                      <th>경력</th>
+                      <th>연봉</th>
+                      <th>시급 환산</th>
+                      <th>인센티브</th>
+                      <th>주 근무</th>
+                      <th>일 환자</th>
+                      <th>기준</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {salaries.map((s) => (
+                      <tr key={s.id} className="border-b border-slate-50">
+                        <td className="py-2">{s.profession}</td>
+                        <td>{careerBand(s.career_years)}</td>
+                        <td className="font-semibold">{manwon(s.annual_salary)}</td>
+                        <td className="py-2">
+                          <WageRatio row={s} />
+                        </td>
+                        <td>
+                          {s.incentive_type}
+                          {s.per_case_incentive != null && ` (${won(s.per_case_incentive)}/건)`}
+                        </td>
+                        <td>{s.weekly_hours ? `${s.weekly_hours}시간` : "-"}</td>
+                        <td>{s.daily_patients ? `${s.daily_patients}명` : "-"}</td>
+                        <td>{s.base_year}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <p className="mb-2 text-sm font-semibold text-slate-700">
+                  처우·복지 <span className="font-normal text-slate-500">(응답 {benefits.total}건)</span>
+                </p>
+                <BenefitSummaryList summary={benefits} />
+              </div>
+              <WageNote />
             </div>
           ) : (
             <LockedNotice loggedIn={!!user} next={here} />

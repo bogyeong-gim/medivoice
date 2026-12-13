@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import ActionForm from "@/components/ActionForm";
-import { Card, Field, Select } from "@/components/ui";
+import { Card, CheckboxGroup, Field, Select } from "@/components/ui";
 import { createSalary } from "@/app/actions/salaries";
 import { requireUser } from "@/lib/auth";
 import { listHospitalOptions } from "@/lib/queries";
-import { HOSPITAL_TYPES, INCENTIVE_TYPES, PROFESSIONS, REGIONS } from "@/lib/constants";
+import { BENEFIT_ITEMS, HOSPITAL_TYPES, INCENTIVE_TYPES, PROFESSIONS, REGIONS } from "@/lib/constants";
 
 export const metadata: Metadata = { title: "연봉 등록" };
 
@@ -33,9 +33,12 @@ export default async function NewSalaryPage({ searchParams }: { searchParams: Pr
       </div>
       <Card>
         <ActionForm action={createSalary} submitLabel="등록하기">
-          <Field label="병원 (선택)" hint="목록에 없거나 병원을 밝히고 싶지 않으면 비워두고 아래에 지역/유형을 선택하세요.">
+          <Field
+            label="병원·센터 (선택)"
+            hint="목록에 없거나 근무지를 밝히고 싶지 않으면 비워두고 아래에 지역/유형을 선택하세요."
+          >
             <select name="hospital_id" defaultValue={preselect} className="input">
-              <option value="">병원 선택 안 함</option>
+              <option value="">선택 안 함</option>
               {hospitals.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.name} ({h.region})
@@ -47,7 +50,7 @@ export default async function NewSalaryPage({ searchParams }: { searchParams: Pr
             <Field label="지역" hint="병원을 선택하면 자동 적용">
               <Select name="region" options={REGIONS} placeholder="선택" defaultValue={user.region} />
             </Field>
-            <Field label="병원 유형" hint="병원을 선택하면 자동 적용">
+            <Field label="근무지 유형" hint="병원을 선택하면 자동 적용">
               <Select name="hospital_type" options={HOSPITAL_TYPES} placeholder="선택" />
             </Field>
           </div>
@@ -74,14 +77,20 @@ export default async function NewSalaryPage({ searchParams }: { searchParams: Pr
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="주 근무시간 (선택)">
+            <Field label="주 근무시간 (선택)" hint="입력하면 최저시급과 비교한 시급으로도 보여줘요.">
               <input name="weekly_hours" type="number" min={1} max={100} className="input" placeholder="예) 44" />
             </Field>
             <Field label="일 평균 담당 환자 (선택)">
               <input name="daily_patients" type="number" min={0} max={300} className="input" placeholder="예) 20" />
             </Field>
           </div>
-          <Field label="복지 (선택)" hint="식대, 교육비 지원, 토요일 격주 근무 등">
+          <CheckboxGroup
+            name="benefit_items"
+            label="받고 있는 처우·복지"
+            hint="해당하는 것을 모두 체크하세요. 프리랜서(3.3%) 계약이라 4대보험이 없다면 비워두면 돼요."
+            options={BENEFIT_ITEMS}
+          />
+          <Field label="그 밖의 복지 (선택)" hint="토요일 격주 근무, 기숙사, 건강검진 등">
             <textarea name="benefits" maxLength={500} className="input min-h-20" />
           </Field>
         </ActionForm>

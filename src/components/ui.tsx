@@ -101,6 +101,37 @@ export function ChoiceInput({
   );
 }
 
+/** JS 없이 동작하는 다중 선택 (버튼 모양 체크박스). 같은 name으로 여러 값이 전송된다. */
+export function CheckboxGroup({
+  name,
+  label,
+  hint,
+  options,
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  options: readonly string[];
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium text-slate-700">{label}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <label
+            key={o}
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600 hover:border-teal-400 has-checked:border-teal-600 has-checked:bg-teal-50 has-checked:text-teal-800 has-focus-visible:ring-2 has-focus-visible:ring-teal-300"
+          >
+            <input type="checkbox" name={name} value={o} className="accent-teal-600" />
+            {o}
+          </label>
+        ))}
+      </div>
+      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+    </fieldset>
+  );
+}
+
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`rounded-2xl border border-slate-200 bg-white p-5 ${className}`}>{children}</section>;
 }

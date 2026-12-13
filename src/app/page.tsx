@@ -19,8 +19,8 @@ export default function Home() {
           의료인끼리 익명으로 나눠요
         </h1>
         <p className="mt-3 max-w-xl text-sm text-teal-50">
-          연차는 눈치 안 보고 쓸 수 있는지, 육아휴직 쓴 사람은 있는지, 퇴근은 제때 하는지. 면접에서 묻기 어려운 것들을
-          먼저 일해본 의료인에게 확인하세요.
+          함께 일할 사람들 분위기는 어떤지, 연차는 눈치 안 보고 쓸 수 있는지, 시급으로 따지면 얼마인지. 면접에서 묻기
+          어려운 것들을 먼저 일해본 의료인에게 확인하세요.
         </p>
         <form action="/hospitals" className="mt-6 flex max-w-lg gap-2">
           <input

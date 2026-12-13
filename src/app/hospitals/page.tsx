@@ -21,16 +21,16 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">병원 리뷰</h1>
-          <p className="text-sm text-slate-500">직접 일해본 의료인들의 솔직한 병원 평가</p>
+          <p className="text-sm text-slate-500">병원·재활센터에서 직접 일해본 의료인들의 솔직한 평가</p>
         </div>
         <Link href="/hospitals/new" className="btn-secondary">
-          + 병원 등록
+          + 병원·센터 등록
         </Link>
       </div>
 
       <Card>
         <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-          <input name="q" defaultValue={q} placeholder="병원 이름 또는 동네 (예: 강남구)" className="input" />
+          <input name="q" defaultValue={q} placeholder="병원·센터 이름 또는 동네 (예: 강남구)" className="input" />
           <Select name="region" options={REGIONS} placeholder="전체 지역" defaultValue={region} />
           <Select name="type" options={HOSPITAL_TYPES} placeholder="전체 유형" defaultValue={type} />
           <button className="btn-primary">검색</button>
@@ -41,7 +41,7 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
         <Empty>
           검색 결과가 없어요.{" "}
           <Link href="/hospitals/new" className="text-teal-700 underline">
-            병원을 직접 등록
+            병원·센터를 직접 등록
           </Link>
           하고 첫 리뷰를 남겨보세요.
         </Empty>
@@ -57,7 +57,7 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
                   <div>
                     <p className="font-semibold text-slate-900">{h.name}</p>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      {h.region} · {h.type}
+                      {h.address ?? h.region} · {h.type}
                     </p>
                   </div>
                   <div className="text-right">

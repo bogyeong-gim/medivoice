@@ -5,10 +5,24 @@ import { defaultDbPath, openDb } from "../src/lib/schema.ts";
 import { hashPassword } from "../src/lib/password.ts";
 
 const dbPath = defaultDbPath();
+let clearInPlace = false;
 if (process.argv.includes("--reset")) {
-  for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(dbPath + suffix, { force: true });
+  try {
+    for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(dbPath + suffix, { force: true });
+  } catch {
+    // Windows에서는 개발 서버가 DB를 열고 있으면 파일을 지울 수 없다. 이때는 테이블만 비운다.
+    clearInPlace = true;
+  }
 }
 const db = openDb(dbPath);
+if (clearInPlace) {
+  db.exec("PRAGMA foreign_keys = OFF");
+  for (const t of ["post_likes", "comments", "posts", "salaries", "reviews", "hospitals", "sessions", "users"]) {
+    db.exec(`DELETE FROM ${t}`);
+  }
+  db.exec("PRAGMA foreign_keys = ON");
+  console.log("DB 파일이 사용 중이라 지우지 않고 테이블을 비웠습니다.");
+}
 
 const existing = db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
 if (existing.n > 0) {
@@ -38,24 +52,27 @@ const hospitals = [
   ["[예시] 푸른바다종합병원", "종합병원", "부산", "부산 해운대구"],
   ["[예시] 늘봄요양병원", "요양병원", "대구", "대구 수성구"],
   ["[예시] 척척통증의학과의원", "통증의학과의원", "서울", "서울 마포구"],
+  ["[예시] 바른몸운동재활센터", "운동재활·필라테스 센터", "서울", "서울 송파구"],
 ] as const;
 const hospitalIds = hospitals.map((h) => Number(insertHospital.run(...h).lastInsertRowid));
 
 const insertReview = db.prepare(
   `INSERT INTO reviews (hospital_id, user_id, profession, status, rating_overall, rating_pay, rating_worklife,
                         rating_culture, rating_growth, rating_management, title, pros, cons, advice,
-                        recommend, leave_usage, parental_leave, overtime, show_profession)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        recommend, team_climate, leave_usage, parental_leave, overtime, show_profession)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
-// [추천(1/0), 연차·휴가 사용, 육아휴직·출산휴가, 퇴근 시간, 직종 공개(1/0)] — 값은 src/lib/constants.ts의 POLICY_FIELDS와 같아야 한다.
-type Extra = [number, string, string, string, number];
+// [추천(1/0), 동료 분위기, 연차·휴가 사용, 육아휴직·출산휴가, 퇴근 시간, 직종 공개(1/0)]
+// 값은 src/lib/constants.ts의 POLICY_FIELDS와 같아야 한다.
+type Extra = [number, string, string, string, string, number];
 const reviewExtras: Extra[] = [
-  [1, "눈치 보며 사용", "모름", "대부분 정시 퇴근", 1],
-  [0, "눈치 보며 사용", "제도만 있고 쓴 사람 없음", "연장 잦음 (수당 없음)", 1],
-  [1, "자유롭게 사용", "쓴 사람 있음", "대부분 정시 퇴근", 1],
-  [1, "자유롭게 사용", "쓴 사람 있음", "연장 잦음 (수당 지급)", 1],
-  [1, "자유롭게 사용", "쓴 사람 있음", "연장 잦음 (수당 지급)", 1],
-  [0, "눈치 보며 사용", "모름", "연장 잦음 (수당 없음)", 0],
+  [1, "서로 돕는 분위기", "눈치 보며 사용", "모름", "대부분 정시 퇴근", 1],
+  [0, "각자 일만 하는 편", "눈치 보며 사용", "제도만 있고 쓴 사람 없음", "연장 잦음 (수당 없음)", 1],
+  [1, "서로 돕는 분위기", "자유롭게 사용", "쓴 사람 있음", "대부분 정시 퇴근", 1],
+  [1, "서로 돕는 분위기", "자유롭게 사용", "쓴 사람 있음", "연장 잦음 (수당 지급)", 1],
+  [1, "각자 일만 하는 편", "자유롭게 사용", "쓴 사람 있음", "연장 잦음 (수당 지급)", 1],
+  [0, "텃세·갈등이 심함", "눈치 보며 사용", "모름", "연장 잦음 (수당 없음)", 0],
+  [0, "서로 돕는 분위기", "눈치 보며 사용", "모름", "대부분 정시 퇴근", 1],
 ];
 const reviews: [number, number, string, number[], string, string, string, string | null][] = [
   [0, 1, "재직 중", [4, 4, 3, 4, 4, 3], "도수 인센티브는 확실한데 토요일 근무가 힘들어요",
@@ -79,6 +96,10 @@ const reviews: [number, number, string, number[], string, string, string, string
     "도수 건당 수당이 업계 평균보다 높은 편이라 열심히 하면 연봉은 괜찮게 받을 수 있습니다.",
     "실장급과 직원 간의 소통이 거의 없고, 퇴사율이 높아서 인수인계가 제대로 안 됩니다. 연차 사용이 눈치 보입니다.",
     "직원 의견을 들을 수 있는 정기적인 자리를 만들어 주세요."],
+  [5, 1, "퇴사", [3, 2, 3, 4, 2, 3], "치료사끼리 분위기는 좋은데 처우가 아쉬워요",
+    "회원 운동 프로그램을 직접 짜 볼 수 있고, 치료사들끼리 케이스 공유를 자주 해서 서로 많이 도와줍니다.",
+    "프리랜서 계약이라 4대보험과 퇴직금이 없고, 근무 시간에 비하면 시급으로 따졌을 때 높은 편이 아닙니다.",
+    "4대보험 가입이 되는 계약 형태를 검토해 주셨으면 합니다."],
 ];
 reviews.forEach(([h, u, status, r, title, pros, cons, advice], i) => {
   insertReview.run(hospitalIds[h], userIds[u], users[u][1], status, ...r, title, pros, cons, advice, ...reviewExtras[i]);
@@ -86,23 +107,32 @@ reviews.forEach(([h, u, status, r, title, pros, cons, advice], i) => {
 
 const insertSalary = db.prepare(
   `INSERT INTO salaries (hospital_id, user_id, profession, career_years, region, hospital_type, annual_salary,
-                         incentive_type, per_case_incentive, weekly_hours, daily_patients, benefits, base_year)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                         incentive_type, per_case_incentive, weekly_hours, daily_patients, benefits, benefit_items,
+                         base_year)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 const year = new Date().getFullYear();
-const salaries: [number | null, number, string, number, string, string, number, string, number | null, number | null, number | null, string | null][] = [
-  [0, 0, "물리치료사", 3, "서울", "정형외과의원", 4100, "도수 건당", 10000, 44, 22, "식대 지원, 세미나비 50%"],
-  [0, 1, "물리치료사", 5, "서울", "정형외과의원", 4800, "도수 건당", 12000, 44, 25, "식대 지원"],
-  [1, 4, "작업치료사", 4, "경기", "재활병원", 3600, "없음", null, 40, 14, "교육 프로그램, 기숙사"],
-  [1, 1, "물리치료사", 5, "경기", "재활병원", 3900, "없음", null, 40, 16, null],
-  [2, 3, "방사선사", 2, "부산", "종합병원", 3700, "없음", null, 40, null, "당직 수당, 건강검진"],
-  [4, 2, "도수치료사", 7, "서울", "통증의학과의원", 6200, "도수 건당", 15000, 46, 18, null],
-  [null, 6, "물리치료사", 0, "인천", "병원", 3000, "없음", null, 40, 20, null],
-  [null, 5, "간호사", 6, "서울", "상급종합병원", 5600, "기타", null, 40, null, "3교대 수당, 복지포인트"],
-  [3, 4, "작업치료사", 2, "대구", "요양병원", 3100, "없음", null, 40, 15, null],
+// 처우·복지 체크 값은 src/lib/constants.ts의 BENEFIT_ITEMS와 같아야 한다.
+const INS = "4대보험 가입", SEV = "퇴직금 (연봉과 별도)", MEAL = "식대 지원", EDU = "교육·세미나비 지원";
+const BONUS = "상여금·명절 보너스", FAMILY = "경조사 지원";
+type SalarySeed = [number | null, number, string, number, string, string, number, string, number | null, number | null, number | null, string | null, string[]];
+const salaries: SalarySeed[] = [
+  [0, 0, "물리치료사", 3, "서울", "정형외과의원", 4100, "도수 건당", 10000, 44, 22, "세미나비 50% 지원", [INS, SEV, MEAL, EDU]],
+  [0, 1, "물리치료사", 5, "서울", "정형외과의원", 4800, "도수 건당", 12000, 44, 25, null, [INS, SEV, MEAL]],
+  [1, 4, "작업치료사", 4, "경기", "재활병원", 3600, "없음", null, 40, 14, "기숙사", [INS, SEV, EDU]],
+  [1, 1, "물리치료사", 5, "경기", "재활병원", 3900, "없음", null, 40, 16, null, [INS, SEV, BONUS]],
+  [2, 3, "방사선사", 2, "부산", "종합병원", 3700, "없음", null, 40, null, "당직 수당, 건강검진", [INS, SEV, MEAL, BONUS, FAMILY]],
+  [4, 2, "도수치료사", 7, "서울", "통증의학과의원", 6200, "도수 건당", 15000, 46, 18, "퇴직금 포함 연봉", [INS]],
+  [null, 6, "물리치료사", 0, "인천", "병원", 3000, "없음", null, 40, 20, null, [INS, SEV]],
+  [null, 5, "간호사", 6, "서울", "상급종합병원", 5600, "기타", null, 40, null, "3교대 수당, 복지포인트", [INS, SEV, MEAL, EDU, BONUS, FAMILY]],
+  [3, 4, "작업치료사", 2, "대구", "요양병원", 3100, "없음", null, 40, 15, null, [INS, SEV]],
+  [5, 1, "물리치료사", 5, "서울", "운동재활·필라테스 센터", 3000, "기타", null, 44, 12, "회원 수업 건당 수당", []],
 ];
-for (const [h, u, ...rest] of salaries) {
-  insertSalary.run(h === null ? null : hospitalIds[h], userIds[u], ...rest, year);
+for (const [h, u, profession, career, region, type, annual, incentive, perCase, hours, patients, other, items] of salaries) {
+  insertSalary.run(
+    h === null ? null : hospitalIds[h], userIds[u], profession, career, region, type, annual, incentive, perCase,
+    hours, patients, other, JSON.stringify(items), year,
+  );
 }
 
 const insertPost = db.prepare("INSERT INTO posts (board, user_id, title, body, views, created_at) VALUES (?, ?, ?, ?, ?, datetime('now', ?))");

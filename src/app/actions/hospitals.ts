@@ -12,13 +12,13 @@ export async function createHospital(_prev: FormState, fd: FormData): Promise<Fo
   const user = await requireUser("/hospitals/new");
   let id: number;
   try {
-    const name = text(fd, "name", "병원 이름", { min: 2, max: 60 });
-    const type = choice(fd, "type", "병원 유형", HOSPITAL_TYPES);
+    const name = text(fd, "name", "병원·센터 이름", { min: 2, max: 60 });
+    const type = choice(fd, "type", "유형", HOSPITAL_TYPES);
     const region = choice(fd, "region", "지역", REGIONS);
     const address = text(fd, "address", "주소", { max: 120, optional: true });
 
     const existing = get<{ id: number }>("SELECT id FROM hospitals WHERE name = ? AND region = ?", name, region);
-    if (existing) throw new FormError("같은 지역에 같은 이름의 병원이 이미 등록되어 있습니다. 검색해 보세요.");
+    if (existing) throw new FormError("같은 지역에 같은 이름의 병원·센터가 이미 등록되어 있습니다. 검색해 보세요.");
 
     id = run(
       "INSERT INTO hospitals (name, type, region, address, created_by) VALUES (?, ?, ?, ?, ?)",
@@ -68,8 +68,8 @@ export async function createReview(hospitalId: number, _prev: FormState, fd: For
     run(
       `INSERT INTO reviews (hospital_id, user_id, profession, status, rating_overall, rating_pay, rating_worklife,
                             rating_culture, rating_growth, rating_management, title, pros, cons, advice,
-                            recommend, leave_usage, parental_leave, overtime, show_profession)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                            recommend, team_climate, leave_usage, parental_leave, overtime, show_profession)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       hospitalId,
       user.id,
       user.profession,
@@ -85,6 +85,7 @@ export async function createReview(hospitalId: number, _prev: FormState, fd: For
       cons,
       advice || null,
       recommend,
+      policy.team_climate,
       policy.leave_usage,
       policy.parental_leave,
       policy.overtime,

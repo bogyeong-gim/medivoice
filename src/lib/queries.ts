@@ -1,6 +1,6 @@
 import "server-only";
 import { all, get } from "./db";
-import { POLICY_FIELDS, type PolicyKey, type PolicyTone } from "./constants";
+import { BENEFIT_ITEMS, POLICY_FIELDS, type BenefitItem, type PolicyKey, type PolicyTone } from "./constants";
 
 // ---------- 병원 ----------
 
@@ -9,6 +9,8 @@ export type HospitalListItem = {
   name: string;
   type: string;
   region: string;
+  /** 출퇴근 거리를 가늠할 수 있도록 목록에 구·동까지 보여준다 */
+  address: string | null;
   review_count: number;
   salary_count: number;
   avg_rating: number | null;
@@ -33,7 +35,7 @@ export function searchHospitals(f: { q?: string; region?: string; type?: string 
     params.push(f.type);
   }
   return all<HospitalListItem>(
-    `SELECT h.id, h.name, h.type, h.region,
+    `SELECT h.id, h.name, h.type, h.region, h.address,
             (SELECT COUNT(*) FROM reviews r WHERE r.hospital_id = h.id) AS review_count,
             (SELECT COUNT(*) FROM salaries s WHERE s.hospital_id = h.id) AS salary_count,
             (SELECT AVG(rating_overall) FROM reviews r WHERE r.hospital_id = h.id) AS avg_rating,
@@ -88,10 +90,11 @@ export type PolicyDistribution = {
   counts: { value: string; tone: PolicyTone; count: number }[];
 };
 
-/** 근무 제도 체크 응답 분포. 기능 추가 전에 작성된 리뷰(NULL)는 세지 않는다. */
+/** 근무 환경 체크 응답 분포. 기능 추가 전에 작성된 리뷰(NULL)는 세지 않는다. */
 export function getPolicySummary(hospitalId: number): PolicyDistribution[] {
+  // 컬럼 이름은 사용자 입력이 아니라 상수(POLICY_FIELDS의 key)에서 온다.
   const rows = all<Record<PolicyKey, string | null>>(
-    "SELECT leave_usage, parental_leave, overtime FROM reviews WHERE hospital_id = ?",
+    `SELECT ${POLICY_FIELDS.map((f) => f.key).join(", ")} FROM reviews WHERE hospital_id = ?`,
     hospitalId,
   );
   return POLICY_FIELDS.map((f) => {
@@ -107,6 +110,7 @@ export type Review = {
   status: string;
   rating_overall: number;
   recommend: number | null;
+  team_climate: string | null;
   leave_usage: string | null;
   parental_leave: string | null;
   overtime: string | null;
@@ -120,7 +124,7 @@ export type Review = {
 // 숨긴 직종은 SQL에서 가려서 화면 쪽 코드로 원래 값이 넘어가지 않게 한다.
 const REVIEW_COLUMNS = `
   r.id, CASE WHEN r.show_profession = 1 THEN r.profession ELSE '직종 비공개' END AS profession,
-  r.status, r.rating_overall, r.recommend, r.leave_usage, r.parental_leave, r.overtime,
+  r.status, r.rating_overall, r.recommend, r.team_climate, r.leave_usage, r.parental_leave, r.overtime,
   r.title, r.pros, r.cons, r.advice, r.created_at`;
 
 export function listReviews(hospitalId: number) {
@@ -158,15 +162,46 @@ export type SalaryRow = {
   per_case_incentive: number | null;
   weekly_hours: number | null;
   daily_patients: number | null;
+  /** 그 밖의 복지 (자유 입력) */
   benefits: string | null;
+  /** 체크한 처우·복지. 기능 추가 전에 등록된 연봉은 null (응답 없음) */
+  benefit_items: BenefitItem[] | null;
   base_year: number;
 };
 
 const SALARY_SELECT = `
   SELECT s.id, s.hospital_id, h.name AS hospital_name, s.profession, s.career_years, s.region, s.hospital_type,
          s.annual_salary, s.incentive_type, s.per_case_incentive, s.weekly_hours, s.daily_patients,
-         s.benefits, s.base_year
+         s.benefits, s.benefit_items, s.base_year
     FROM salaries s LEFT JOIN hospitals h ON h.id = s.hospital_id`;
+
+function parseBenefitItems(raw: unknown): BenefitItem[] | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const list: unknown = JSON.parse(raw);
+    return Array.isArray(list) ? BENEFIT_ITEMS.filter((b) => list.includes(b)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function salaryRows(sql: string, ...params: (string | number)[]): SalaryRow[] {
+  return all<Omit<SalaryRow, "benefit_items"> & { benefit_items: string | null }>(sql, ...params).map((r) => ({
+    ...r,
+    benefit_items: parseBenefitItems(r.benefit_items),
+  }));
+}
+
+export type BenefitSummary = { total: number; items: { item: BenefitItem; count: number }[] };
+
+/** 처우·복지 체크 응답 수와 항목별 체크 수. 응답이 없던 예전 연봉(null)은 세지 않는다. */
+export function benefitSummary(rows: SalaryRow[]): BenefitSummary {
+  const answered = rows.flatMap((r) => (r.benefit_items ? [r.benefit_items] : []));
+  return {
+    total: answered.length,
+    items: BENEFIT_ITEMS.map((item) => ({ item, count: answered.filter((a) => a.includes(item)).length })),
+  };
+}
 
 export function listSalaries(f: { profession?: string; region?: string; hospitalType?: string }) {
   const where: string[] = [];
@@ -183,14 +218,14 @@ export function listSalaries(f: { profession?: string; region?: string; hospital
     where.push("s.hospital_type = ?");
     params.push(f.hospitalType);
   }
-  return all<SalaryRow>(
+  return salaryRows(
     `${SALARY_SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY s.id DESC`,
     ...params,
   );
 }
 
 export function listHospitalSalaries(hospitalId: number) {
-  return all<SalaryRow>(`${SALARY_SELECT} WHERE s.hospital_id = ? ORDER BY s.career_years`, hospitalId);
+  return salaryRows(`${SALARY_SELECT} WHERE s.hospital_id = ? ORDER BY s.career_years`, hospitalId);
 }
 
 export type SalaryStat = { count: number; avg: number; median: number; min: number; max: number };

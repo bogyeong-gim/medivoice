@@ -42,3 +42,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# interview raw materials (respondents were promised anonymity)
+/인터뷰.txt
+/인터뷰 캡처본/

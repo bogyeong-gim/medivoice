@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   leave_usage TEXT,
   parental_leave TEXT,
   overtime TEXT,
+  team_climate TEXT,
   show_profession INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -74,6 +75,7 @@ CREATE TABLE IF NOT EXISTS salaries (
   weekly_hours INTEGER,
   daily_patients INTEGER,
   benefits TEXT,
+  benefit_items TEXT,
   base_year INTEGER NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -120,6 +122,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["reviews", "parental_leave", "parental_leave TEXT"],
   ["reviews", "overtime", "overtime TEXT"],
   ["reviews", "show_profession", "show_profession INTEGER NOT NULL DEFAULT 1"],
+  ["reviews", "team_climate", "team_climate TEXT"],
+  ["salaries", "benefit_items", "benefit_items TEXT"],
 ];
 
 function migrate(db: DatabaseSync) {
