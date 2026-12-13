@@ -35,22 +35,24 @@ export async function signup(_prev: FormState, fd: FormData): Promise<FormState>
   } catch (e) {
     return toFormState(e);
   }
+  // 계정만 만든 상태. 면허 확인 화면(2단계)으로 이어진다.
   await createSession(userId);
-  redirect(safeNext(fd.get("next")));
+  redirect("/verify");
 }
 
 export async function login(_prev: FormState, fd: FormData): Promise<FormState> {
   const nickname = String(fd.get("nickname") ?? "").trim();
   const password = String(fd.get("password") ?? "");
-  const user = get<{ id: number; password_hash: string }>(
-    "SELECT id, password_hash FROM users WHERE nickname = ?",
+  const user = get<{ id: number; password_hash: string; verify_status: string }>(
+    "SELECT id, password_hash, verify_status FROM users WHERE nickname = ?",
     nickname,
   );
   if (!user || !verifyPassword(password, user.password_hash)) {
     return { error: "닉네임 또는 비밀번호가 올바르지 않습니다." };
   }
   await createSession(user.id);
-  redirect(safeNext(fd.get("next")));
+  // 면허 확인이 끝나지 않았으면 진행 상황부터 보여준다.
+  redirect(user.verify_status === "approved" ? safeNext(fd.get("next")) : "/verify");
 }
 
 export async function logout() {

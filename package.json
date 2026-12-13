@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "seed": "node scripts/seed.mts",
+    "admin": "node scripts/admin.mts",
     "typecheck": "tsc --noEmit"
   },
   "engines": {

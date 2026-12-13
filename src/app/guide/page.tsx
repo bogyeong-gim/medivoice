@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Card } from "@/components/ui";
 import { SafeWritingTips } from "@/components/SafeWriting";
+import { LicenseHandling } from "@/components/LicenseHandling";
 
 export const metadata: Metadata = { title: "이용 규칙" };
 
@@ -17,7 +18,13 @@ const PRIVACY = [
   ["리뷰에 닉네임이 나오지 않아요", "직종과 재직 상태만 보이고, 같은 직종이 적은 병원이라면 직종도 숨길 수 있어요."],
   ["작성 날짜는 월 단위로만 보여요", "퇴사 직후에 쓴 리뷰라도 날짜로 작성자를 짐작하기 어렵게 했어요."],
   ["연봉은 경력 구간으로만 보여요", "정확한 연차 대신 ‘3~5년’처럼 구간으로 표시하고, 병원을 지정하지 않고 지역·직종 통계로만 등록할 수도 있어요."],
-  ["실명·연락처를 받지 않아요", "가입할 때 닉네임, 직종, 경력, 지역만 받고 회원 정보에 IP를 저장하지 않아요."],
+  ["회원 정보에 실명·연락처를 남기지 않아요", "회원 정보에는 닉네임, 직종, 경력, 지역만 저장하고 IP도 저장하지 않아요. 면허 확인 때 올린 사진은 확인이 끝나면 바로 지워요."],
+];
+
+const LICENSE_STEPS = [
+  ["계정 만들기", "닉네임, 비밀번호, 직종, 경력, 근무 지역을 정해요."],
+  ["면허증 사진 올리기", "고른 직종의 면허증(간호조무사·언어재활사는 자격증) 사진을 올려요. 주민등록번호는 가려 주세요."],
+  ["운영자 확인", "운영자가 서류를 보고 승인하면 가입이 끝나요. 반려되면 이유를 보고 다시 올릴 수 있어요."],
 ];
 
 function NumberedList({ items }: { items: string[][] }) {
@@ -45,6 +52,20 @@ export default function GuidePage() {
         <h1 className="mb-5 text-2xl font-bold">이용 규칙</h1>
         <Card>
           <NumberedList items={RULES} />
+        </Card>
+      </section>
+
+      <section id="license" className="scroll-mt-20">
+        <h2 className="mb-1 text-xl font-bold">면허 확인</h2>
+        <p className="mb-4 text-sm text-ink-500">
+          면허(자격)를 확인한 의료인만 가입할 수 있어요. 그래서 리뷰·연봉·글은 확인을 거친 회원만 남길 수 있어요.
+        </p>
+        <Card>
+          <NumberedList items={LICENSE_STEPS} />
+          <div className="mt-6 border-t border-ink-100 pt-5">
+            <p className="mb-3 font-semibold">면허 사진은 이렇게 다뤄요</p>
+            <LicenseHandling />
+          </div>
         </Card>
       </section>
 

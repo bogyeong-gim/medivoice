@@ -26,7 +26,7 @@ export default async function MePage() {
           </div>
           <div className="ml-auto flex items-center gap-2">
             {contributed ? <Badge tone="brand">전체 열람 가능</Badge> : <Badge tone="amber">기여 전 (일부 열람 제한)</Badge>}
-            <Badge>면허 미인증</Badge>
+            <Badge tone="brand">면허 확인 완료</Badge>
             <form action={logout}>
               <button className="btn-secondary py-1.5">로그아웃</button>
             </form>

@@ -1,12 +1,14 @@
 // 개발용 예시 데이터 생성: npm run seed  (기존 데이터가 있으면 중단, --reset 으로 초기화 후 생성)
 // 모든 병원·사용자·글은 가상의 예시이며, 병원 이름에는 실제 병원과 혼동되지 않도록 [예시]를 붙인다.
 import fs from "node:fs";
-import { defaultDbPath, openDb } from "../src/lib/schema.ts";
+import { defaultDbPath, defaultLicenseUploadDir, openDb } from "../src/lib/schema.ts";
 import { hashPassword } from "../src/lib/password.ts";
 
 const dbPath = defaultDbPath();
 let clearInPlace = false;
 if (process.argv.includes("--reset")) {
+  // 확인을 기다리던 면허 사진도 함께 지운다.
+  fs.rmSync(defaultLicenseUploadDir(), { recursive: true, force: true });
   try {
     for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(dbPath + suffix, { force: true });
   } catch {
@@ -17,7 +19,7 @@ if (process.argv.includes("--reset")) {
 const db = openDb(dbPath);
 if (clearInPlace) {
   db.exec("PRAGMA foreign_keys = OFF");
-  for (const t of ["post_likes", "comments", "posts", "salaries", "reviews", "hospitals", "sessions", "users"]) {
+  for (const t of ["post_likes", "comments", "posts", "salaries", "reviews", "hospitals", "license_checks", "sessions", "users"]) {
     db.exec(`DELETE FROM ${t}`);
   }
   db.exec("PRAGMA foreign_keys = ON");
@@ -30,8 +32,10 @@ if (existing.n > 0) {
   process.exit(0);
 }
 
+// 예시 회원은 면허 확인을 마친(가입 완료) 상태로 만든다.
 const insertUser = db.prepare(
-  "INSERT INTO users (nickname, password_hash, profession, career_years, region) VALUES (?, ?, ?, ?, ?)",
+  `INSERT INTO users (nickname, password_hash, profession, career_years, region, verify_status, verified_at)
+   VALUES (?, ?, ?, ?, ?, 'approved', datetime('now'))`,
 );
 const pw = hashPassword("demo1234");
 const users = [
@@ -44,6 +48,10 @@ const users = [
   ["새내기PT", "물리치료사", 0, "인천"],
 ] as const;
 const userIds = users.map(([nick, prof, years, region]) => Number(insertUser.run(nick, pw, prof, years, region).lastInsertRowid));
+
+// 면허 확인 요청을 처리하는 예시 운영자 계정 (리뷰·글은 쓰지 않는다)
+const adminId = Number(insertUser.run("운영자", pw, "기타 의료직", 0, "서울").lastInsertRowid);
+db.prepare("UPDATE users SET is_admin = 1 WHERE id = ?").run(adminId);
 
 const insertHospital = db.prepare("INSERT INTO hospitals (name, type, region, address) VALUES (?, ?, ?, ?)");
 const hospitals = [
@@ -163,3 +171,4 @@ for (const [board, u, title, body, views, ago, comments, likes] of posts) {
 
 console.log(`예시 데이터 생성 완료: ${dbPath}`);
 console.log("데모 계정 → 닉네임: demo / 비밀번호: demo1234 (연봉 1건 등록되어 전체 열람 가능)");
+console.log("운영자 계정 → 닉네임: 운영자 / 비밀번호: demo1234 (면허 확인 요청: /admin/verifications)");

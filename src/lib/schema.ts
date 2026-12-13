@@ -15,8 +15,28 @@ CREATE TABLE IF NOT EXISTS users (
   career_years INTEGER NOT NULL DEFAULT 0,
   region TEXT NOT NULL,
   is_admin INTEGER NOT NULL DEFAULT 0,
+  -- 면허 확인 상태: unverified(제출 전·취소) | pending(확인 중) | approved(가입 완료) | rejected(반려)
+  verify_status TEXT NOT NULL DEFAULT 'unverified',
+  verified_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- 면허 확인 요청. 면허 사진은 data/license-uploads 에 잠시 두고, 승인·반려·취소하면 지운 뒤 file_name을 비운다.
+-- 이름·면허번호처럼 사진 속에 있는 정보는 어디에도 옮겨 적지 않는다.
+CREATE TABLE IF NOT EXISTS license_checks (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  profession TEXT NOT NULL,
+  file_name TEXT,
+  file_type TEXT,
+  status TEXT NOT NULL DEFAULT 'pending', -- pending | approved | rejected | canceled
+  reject_reason TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  reviewed_at TEXT,
+  reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_license_checks_status ON license_checks(status, id);
+CREATE INDEX IF NOT EXISTS idx_license_checks_user ON license_checks(user_id, id);
 
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
@@ -112,6 +132,11 @@ export function defaultDbPath() {
   return process.env.DB_PATH ?? path.join(process.cwd(), "data", "medivoice.db");
 }
 
+/** 면허 사진 임시 보관함. 웹에서 바로 열리지 않는 곳(git에서도 제외된 data/ 아래)에 둔다. */
+export function defaultLicenseUploadDir() {
+  return process.env.LICENSE_UPLOAD_DIR ?? path.join(process.cwd(), "data", "license-uploads");
+}
+
 /**
  * 처음 스키마 이후에 추가된 컬럼. CREATE TABLE IF NOT EXISTS는 이미 있는 테이블을 바꾸지 않으므로
  * 기존 DB에는 ALTER TABLE로 붙인다. 새 DB는 위 SCHEMA에 이미 포함되어 있다.
@@ -124,6 +149,9 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["reviews", "show_profession", "show_profession INTEGER NOT NULL DEFAULT 1"],
   ["reviews", "team_climate", "team_climate TEXT"],
   ["salaries", "benefit_items", "benefit_items TEXT"],
+  // 면허 확인 기능보다 먼저 만든 계정은 '제출 전'으로 시작해 면허 확인을 거쳐야 한다.
+  ["users", "verify_status", "verify_status TEXT NOT NULL DEFAULT 'unverified'"],
+  ["users", "verified_at", "verified_at TEXT"],
 ];
 
 function migrate(db: DatabaseSync) {

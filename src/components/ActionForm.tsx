@@ -10,9 +10,10 @@ type Props = {
   className?: string;
   /** 성공 시 입력값을 비운다 (댓글 등). 실패 시에는 입력값을 유지한다. */
   resetOnSuccess?: boolean;
+  submitClassName?: string;
 };
 
-export default function ActionForm({ action, children, submitLabel, className, resetOnSuccess }: Props) {
+export default function ActionForm({ action, children, submitLabel, className, resetOnSuccess, submitClassName }: Props) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const ref = useRef<HTMLFormElement>(null);
 
@@ -37,7 +38,7 @@ export default function ActionForm({ action, children, submitLabel, className, r
           {state.error}
         </p>
       )}
-      <button type="submit" disabled={pending} className="btn-primary w-full sm:w-auto">
+      <button type="submit" disabled={pending} className={submitClassName ?? "btn-primary w-full sm:w-auto"}>
         {pending ? "처리 중…" : submitLabel}
       </button>
     </form>

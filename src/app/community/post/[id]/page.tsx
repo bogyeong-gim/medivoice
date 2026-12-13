@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import ActionForm from "@/components/ActionForm";
 import { Card } from "@/components/ui";
 import { createComment, toggleLike } from "@/app/actions/community";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isMember } from "@/lib/auth";
 import { run } from "@/lib/db";
 import { boardBySlug } from "@/lib/constants";
 import { getPost, hasLiked, listComments } from "@/lib/queries";
@@ -30,7 +30,9 @@ export default async function PostPage({ params }: Props) {
   if (run("UPDATE posts SET views = views + 1 WHERE id = ?", id).changes === 0) notFound();
   const post = getPost(id)!;
   const comments = listComments(id);
-  const user = await getCurrentUser();
+  // 좋아요·댓글은 가입(면허 확인)이 끝난 회원만. 가입 중인 사람에게는 면허 확인 안내를 보여준다.
+  const loggedIn = await getCurrentUser();
+  const user = isMember(loggedIn) ? loggedIn : null;
   const liked = user ? hasLiked(id, user.id) : false;
   const board = boardBySlug(post.board);
   const here = `/community/post/${id}`;
@@ -86,6 +88,13 @@ export default async function PostPage({ params }: Props) {
             <ActionForm action={createComment.bind(null, id)} submitLabel="댓글 등록" className="space-y-2" resetOnSuccess>
               <textarea name="body" required maxLength={1000} className="input min-h-20" placeholder="따뜻한 댓글을 남겨주세요" />
             </ActionForm>
+          ) : loggedIn ? (
+            <p className="rounded-lg bg-ink-50 px-3 py-3 text-center text-sm text-ink-500">
+              <Link href="/verify" className="text-brand-700 underline">
+                면허 확인
+              </Link>
+              이 끝나면 댓글을 남길 수 있어요.
+            </p>
           ) : (
             <p className="rounded-lg bg-ink-50 px-3 py-3 text-center text-sm text-ink-500">
               <Link href={`/login?next=${encodeURIComponent(here)}`} className="text-brand-700 underline">

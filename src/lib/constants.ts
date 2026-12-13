@@ -165,3 +165,34 @@ export type Profession = (typeof PROFESSIONS)[number];
 export function boardBySlug(slug: string) {
   return BOARDS.find((b) => b.slug === slug);
 }
+
+/**
+ * 면허 확인에 받는 서류. 직종을 고르면 이 이름을 보여 준다.
+ * 도수치료는 물리치료사 면허로 하고, 간호조무사·언어재활사는 면허가 아니라 자격증이다.
+ */
+export const LICENSE_DOCS: Record<Profession, string> = {
+  물리치료사: "물리치료사 면허증",
+  도수치료사: "물리치료사 면허증",
+  작업치료사: "작업치료사 면허증",
+  방사선사: "방사선사 면허증",
+  임상병리사: "임상병리사 면허증",
+  치과위생사: "치과위생사 면허증",
+  간호사: "간호사 면허증",
+  간호조무사: "간호조무사 자격증",
+  언어재활사: "언어재활사 자격증",
+  "기타 의료직": "일하는 직종의 면허증 또는 자격증",
+};
+
+/** 면허 사진 한 장의 최대 크기. next.config.ts의 serverActions.bodySizeLimit은 이보다 조금 크게 둔다. */
+export const LICENSE_MAX_BYTES = 10 * 1024 * 1024;
+
+/** 휴대폰 사진(JPG), 캡처(PNG·WebP), 발급 확인서(PDF). 아이폰 HEIC는 브라우저가 JPG로 바꿔 올린다. */
+export const LICENSE_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
+
+/** 운영자가 반려할 때 고르는 이유. 회원에게 그대로 보여 준다. */
+export const LICENSE_REJECT_REASONS = [
+  "사진이 흐리거나 잘려서 면허 내용을 읽을 수 없어요.",
+  "고른 직종과 서류의 면허(자격) 종류가 달라요. 직종을 고치거나 맞는 서류를 올려 주세요.",
+  "면허(자격)를 확인할 수 있는 서류가 아니에요.",
+  "이름이나 면허번호가 가려져 있어요. 주민등록번호만 가리고 다시 올려 주세요.",
+] as const;

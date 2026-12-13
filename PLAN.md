@@ -29,9 +29,15 @@
 5. 홈: 인기글, 최신 리뷰, 직종별 평균 연봉 요약
 
 ### 2단계 — 신뢰/운영
-- 면허증 사진 업로드 → 관리자 승인 (보건의료인 면허번호 확인), 인증 배지
-  - 원칙(인터뷰: 면허 정보 유출 걱정): 확인이 끝나면 면허 사본은 바로 폐기하고 면허번호 원문은 저장하지 않으며,
-    '인증됨' 여부와 직종만 남긴다. 인증 화면에서 이 처리 방식을 먼저 보여준다.
+- ~~면허증 사진 업로드 → 관리자 승인~~ (2026-12 구현): 면허 확인을 거쳐야 가입이 끝난다
+  - 흐름: 계정 만들기 → 면허증(자격증) 사진 제출 → 운영자 승인(가입 완료) 또는 반려(이유 안내, 다시 제출)
+  - 확인 전에는 로그인만 되고 리뷰·연봉·글·댓글·좋아요는 막는다. 로그인하면 면허 확인 화면으로 간다
+  - 원칙(인터뷰: 면허 정보 유출 걱정): 확인이 끝나면(승인·반려·취소) 면허 사진은 바로 지우고, 이름·면허번호는
+    저장하지 않으며, 확인 상태와 직종만 남긴다. 인증 화면에서 이 처리 방식을 먼저 보여준다
+  - 주민등록번호는 가리고 올리도록 안내한다 (확인에 필요 없음)
+  - 한계: 면허번호를 저장하지 않기 때문에 같은 면허로 여러 계정을 만드는 것은 자동으로 막지 못한다.
+    막으려면 면허번호를 비밀 키로 바꾼 값만 저장하는 방법이 있지만, 그 값으로 계정과 사람을 이을 수 있어 익명성과 맞바꾸게 된다
+  - 다음: 운영자 화면 접근 기록, 오래 처리되지 않은 요청의 사진 자동 삭제, 공식 면허 조회 수단 검토
 - 신고·블라인드 처리, 관리자 페이지, 금칙어 필터, 작성 빈도 제한(rate limit)
 - 병원 정보 공공데이터(건강보험심사평가원 병원정보 API) 연동으로 병원 DB 자동 구축
 
@@ -53,7 +59,10 @@
 
 ## 5. 데이터 모델
 
-- `users` (id, nickname, password_hash, profession, career_years, region, is_admin, created_at)
+- `users` (id, nickname, password_hash, profession, career_years, region, is_admin,
+  verify_status 면허 확인 상태 unverified/pending/approved/rejected, verified_at, created_at)
+- `license_checks` (user_id, profession, file_name 임시 사진(확인 후 NULL), file_type, status, reject_reason,
+  created_at, reviewed_at, reviewed_by) — 사진 속 이름·면허번호는 저장하지 않는다
 - `sessions` (token_hash, user_id, expires_at)
 - `hospitals` (id, name, type, region, address, created_by, created_at) — 병원뿐 아니라 운동재활·필라테스 센터 등 근무지 전반
 - `reviews` (hospital_id, user_id, profession, status 재직/퇴사, 별점 6종, title, pros, cons, advice,
@@ -73,12 +82,13 @@
 | `/hospitals`, `/hospitals/new`, `/hospitals/[id]`, `/hospitals/[id]/review` | 병원 검색·등록·상세·리뷰 작성 |
 | `/salaries`, `/salaries/new` | 연봉 통계·등록 |
 | `/community`, `/community/[board]`, `/community/post/[id]`, `/community/write` | 커뮤니티 |
-| `/signup`, `/login`, `/me` | 회원 |
+| `/signup`, `/verify`, `/login`, `/me` | 회원 (가입 1단계, 면허 확인 2·3단계) |
+| `/admin/verifications` | 운영자: 면허 확인 요청 처리 (운영자가 아니면 404) |
 
 ## 7. 운영·법적 고려사항
 
 - 리뷰는 사실 기반 작성 가이드 제공, 특정 개인(원장·동료) 실명 거론 금지 → 명예훼손 리스크 관리
-- 개인정보: 최소 수집, 면허 인증 이미지는 승인 후 즉시 파기(2단계)
+- 개인정보: 최소 수집, 면허 사진은 수집·이용 동의를 받고 확인(승인·반려)·취소 즉시 파기
 - 의료광고·환자 정보(개인정보·의료정보) 게시 금지 규정
 
 ## 8. 사용자 인터뷰 반영 (2026-12)
@@ -120,6 +130,7 @@
 
 ```bash
 npm install
-npm run seed   # (선택) 예시 데이터 생성 — 가상의 병원/글
+npm run seed   # (선택) 예시 데이터 생성 — 가상의 병원/글, 예시 운영자 계정 포함
 npm run dev    # http://localhost:3000
+npm run admin -- <닉네임>   # 운영 서버에서 첫 운영자 지정
 ```

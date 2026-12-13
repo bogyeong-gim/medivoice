@@ -351,3 +351,51 @@ export function myActivity(userId: number) {
     ),
   };
 }
+
+// ---------- 면허 확인 ----------
+
+export type LicenseCheck = {
+  id: number;
+  user_id: number;
+  profession: string;
+  file_name: string | null;
+  file_type: string | null;
+  status: "pending" | "approved" | "rejected" | "canceled";
+  reject_reason: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+};
+
+const CHECK_COLS = "c.id, c.user_id, c.profession, c.file_name, c.file_type, c.status, c.reject_reason, c.created_at, c.reviewed_at";
+
+/** 회원의 가장 최근 확인 요청 (면허 확인 화면에 상태·반려 이유를 보여줄 때). */
+export function latestLicenseCheck(userId: number) {
+  return get<LicenseCheck>(`SELECT ${CHECK_COLS} FROM license_checks c WHERE c.user_id = ? ORDER BY c.id DESC LIMIT 1`, userId);
+}
+
+export function getLicenseCheck(id: number) {
+  return get<LicenseCheck>(`SELECT ${CHECK_COLS} FROM license_checks c WHERE c.id = ?`, id);
+}
+
+/** 운영자 화면: 확인을 기다리는 요청, 먼저 들어온 순서. */
+export function pendingLicenseChecks() {
+  return all<LicenseCheck & { nickname: string; career_years: number }>(
+    `SELECT ${CHECK_COLS}, u.nickname, u.career_years
+       FROM license_checks c JOIN users u ON u.id = c.user_id
+      WHERE c.status = 'pending' ORDER BY c.id`,
+  );
+}
+
+export function pendingLicenseCount() {
+  return get<{ n: number }>("SELECT COUNT(*) AS n FROM license_checks WHERE status = 'pending'")?.n ?? 0;
+}
+
+/** 운영자 화면: 최근 처리한 요청. 사진은 이미 지워져 기록만 남는다. */
+export function recentLicenseDecisions(limit = 20) {
+  return all<LicenseCheck & { nickname: string; reviewer: string | null }>(
+    `SELECT ${CHECK_COLS}, u.nickname, r.nickname AS reviewer
+       FROM license_checks c JOIN users u ON u.id = c.user_id LEFT JOIN users r ON r.id = c.reviewed_by
+      WHERE c.status IN ('approved', 'rejected') ORDER BY c.reviewed_at DESC, c.id DESC LIMIT ?`,
+    limit,
+  );
+}

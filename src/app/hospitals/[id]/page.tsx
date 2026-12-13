@@ -405,6 +405,7 @@ export default async function HospitalPage({ params }: Props) {
             </p>
             <ul className="mt-3 flex flex-col gap-1.5 text-sm text-ink-700">
               {summary.latest && <li>최근 리뷰 · {formatMonth(summary.latest)}</li>}
+              <li>면허를 확인한 회원만 리뷰·연봉을 남길 수 있어요</li>
               <li>리뷰는 병원당 1인 1건</li>
               <li>욕설·비하 표현은 등록되지 않아요</li>
             </ul>
