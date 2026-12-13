@@ -31,6 +31,14 @@ const FOOTER_LINKS = [
       { href: "/guide#safe-writing", label: "안전하게 리뷰 쓰는 법" },
     ],
   },
+  {
+    title: "약관·신고",
+    links: [
+      { href: "/terms", label: "이용약관" },
+      { href: "/privacy", label: "개인정보처리방침" },
+      { href: "/report", label: "권리침해 신고" },
+    ],
+  },
 ];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

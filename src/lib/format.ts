@@ -1,5 +1,5 @@
 /** SQLite datetime('now')는 UTC 'YYYY-MM-DD HH:MM:SS' 형식이다. */
-function parseDbDate(s: string) {
+export function parseDbDate(s: string) {
   return new Date(s.replace(" ", "T") + (s.endsWith("Z") ? "" : "Z"));
 }
 

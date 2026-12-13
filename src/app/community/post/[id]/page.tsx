@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import ActionForm from "@/components/ActionForm";
+import { HiddenNotice, ReportMenu } from "@/components/Moderation";
 import { Card } from "@/components/ui";
 import { createComment, toggleLike } from "@/app/actions/community";
 import { getCurrentUser, isMember } from "@/lib/auth";
@@ -20,7 +21,7 @@ function parseId(raw: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = parseId((await params).id);
   const post = id ? getPost(id) : undefined;
-  return { title: post?.title ?? "게시글" };
+  return { title: post ? post.title || "숨긴 글" : "게시글" };
 }
 
 export default async function PostPage({ params }: Props) {
@@ -36,6 +37,21 @@ export default async function PostPage({ params }: Props) {
   const liked = user ? hasLiked(id, user.id) : false;
   const board = boardBySlug(post.board);
   const here = `/community/post/${id}`;
+  const viewerOf = (authorId: number): "author" | "member" | "guest" =>
+    authorId === loggedIn?.id ? "author" : user ? "member" : "guest";
+  const visibleComments = comments.filter((c) => !c.hidden_at).length;
+
+  // 신고로 숨긴 글: 내용과 댓글 대신 숨겼다는 안내만 (작성자에게는 이유와 이의 제기)
+  if (post.hidden_at) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <Link href={`/community/${post.board}`} className="text-sm text-brand-700 hover:underline">
+          ← {board?.name ?? "커뮤니티"}
+        </Link>
+        <HiddenNotice type="post" id={post.id} hiddenAt={post.hidden_at} isAuthor={post.user_id === loggedIn?.id} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -52,7 +68,7 @@ export default async function PostPage({ params }: Props) {
           <span>조회 {post.views}</span>
         </p>
         <div className="mt-5 whitespace-pre-wrap break-words leading-relaxed text-ink-800">{post.body}</div>
-        <div className="mt-6 flex gap-2">
+        <div className="mt-6 flex items-start gap-2">
           {user ? (
             <form action={toggleLike.bind(null, id)}>
               <button
@@ -64,24 +80,36 @@ export default async function PostPage({ params }: Props) {
           ) : (
             <span className="rounded-lg border border-ink-200 px-4 py-1.5 text-sm text-ink-500">♡ 좋아요 {post.like_count}</span>
           )}
+          <div className="ml-auto pt-1.5">
+            <ReportMenu type="post" id={post.id} viewer={viewerOf(post.user_id)} />
+          </div>
         </div>
       </Card>
 
       <Card>
-        <h2 className="mb-3 font-bold">댓글 {comments.length}</h2>
+        <h2 className="mb-3 font-bold">댓글 {visibleComments}</h2>
         <ul className="divide-y divide-ink-100">
-          {comments.map((c) => (
-            <li key={c.id} className="py-3">
-              <p className="text-xs text-ink-500">
+          {comments.map((c) =>
+            c.hidden_at ? (
+              <li key={c.id} id={`comment-${c.id}`} className="scroll-mt-20 py-3">
+                <HiddenNotice type="comment" id={c.id} hiddenAt={c.hidden_at} isAuthor={c.user_id === loggedIn?.id} />
+              </li>
+            ) : (
+            <li key={c.id} id={`comment-${c.id}`} className="scroll-mt-20 py-3">
+              <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-ink-500">
                 <span className="font-medium text-ink-700">
                   {c.profession} · {c.author}
                 </span>
                 {c.user_id === post.user_id && <span className="ml-1 text-brand-700">(작성자)</span>}
-                <span className="ml-2">{timeAgo(c.created_at)}</span>
+                <span>{timeAgo(c.created_at)}</span>
+                <span className="ml-auto">
+                  <ReportMenu type="comment" id={c.id} viewer={viewerOf(c.user_id)} />
+                </span>
               </p>
               <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-800">{c.body}</p>
             </li>
-          ))}
+            ),
+          )}
         </ul>
         <div className="mt-4">
           {user ? (

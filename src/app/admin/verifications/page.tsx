@@ -1,12 +1,13 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import ActionForm from "@/components/ActionForm";
 import { Card, Empty } from "@/components/ui";
 import { approveLicense, rejectLicense } from "@/app/actions/verify";
 import { requireAdmin } from "@/lib/auth";
-import { purgeOrphanLicenseFiles } from "@/lib/license";
+import { retentionNow } from "@/lib/retention";
 import { pendingLicenseChecks, recentLicenseDecisions } from "@/lib/queries";
-import { LICENSE_DOCS, LICENSE_REJECT_REASONS, type Profession } from "@/lib/constants";
-import { careerLabel, formatDate, timeAgo } from "@/lib/format";
+import { LICENSE_DOCS, LICENSE_PENDING_DAYS, LICENSE_REJECT_REASONS, type Profession } from "@/lib/constants";
+import { careerLabel, formatDate, parseDbDate, timeAgo } from "@/lib/format";
 
 export const metadata: Metadata = { title: "면허 확인 요청", robots: { index: false } };
 
@@ -15,6 +16,9 @@ type Pending = ReturnType<typeof pendingLicenseChecks>[number];
 function RequestCard({ check }: { check: Pending }) {
   const fileUrl = `/admin/verifications/${check.id}/file`;
   const doc = LICENSE_DOCS[check.profession as Profession] ?? "면허증 또는 자격증";
+  const left = Math.ceil(
+    (parseDbDate(check.created_at).getTime() + LICENSE_PENDING_DAYS * 86_400_000 - Date.now()) / 86_400_000,
+  );
   return (
     <Card>
       <div className="flex flex-wrap gap-6">
@@ -46,6 +50,9 @@ function RequestCard({ check }: { check: Pending }) {
             <p className="text-lg font-bold">{check.nickname}</p>
             <p className="text-sm text-ink-600">
               {check.profession} · {careerLabel(check.career_years)} · {formatDate(check.created_at)} 제출 ({timeAgo(check.created_at)})
+            </p>
+            <p className={`mt-1 text-sm font-semibold ${left <= 2 ? "text-red-700" : "text-ink-700"}`}>
+              {left > 0 ? `확인 기한까지 ${left}일` : "오늘 안에 확인하지 않으면 사진이 지워져요"}
             </p>
           </div>
 
@@ -94,8 +101,8 @@ function RequestCard({ check }: { check: Pending }) {
 
 export default async function AdminVerificationsPage() {
   await requireAdmin();
-  // 확인이 끝났는데 남아 있는 사진이 있으면 이때 함께 지운다.
-  await purgeOrphanLicenseFiles();
+  // 기한이 지났거나 확인이 끝났는데 남아 있는 사진이 있으면 이때 함께 지운다.
+  retentionNow();
   const pending = pendingLicenseChecks();
   const recent = recentLicenseDecisions();
 
@@ -106,6 +113,12 @@ export default async function AdminVerificationsPage() {
         <h1 className="mt-1 text-2xl font-bold">면허 확인 요청 {pending.length}건</h1>
         <p className="mt-1 text-[15px] text-ink-600">
           먼저 들어온 요청부터 보여요. 승인하거나 반려하면 사진은 바로 지워지고, 처리한 기록만 남아요.
+          {LICENSE_PENDING_DAYS}일 안에 확인하지 못한 사진은 자동으로 지워지고 회원에게 다시 올려 달라고 안내돼요.
+        </p>
+        <p className="mt-2 text-sm">
+          <Link href="/admin/log" className="text-brand-700 hover:underline">
+            운영자 작업 기록 보기
+          </Link>
         </p>
       </header>
 

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { get, run } from "@/lib/db";
-import { choice, FormError, text, toFormState, type FormState } from "@/lib/form";
+import { choice, FormError, personalInfoGate, text, toFormState, type FormState } from "@/lib/form";
+import { findPersonalInfo } from "@/lib/moderation";
 import { BOARDS } from "@/lib/constants";
 
 const BOARD_SLUGS = BOARDS.map((b) => b.slug);
@@ -16,6 +17,8 @@ export async function createPost(_prev: FormState, fd: FormData): Promise<FormSt
     const board = choice(fd, "board", "게시판", BOARD_SLUGS);
     const title = text(fd, "title", "제목", { min: 2, max: 80 });
     const body = text(fd, "body", "내용", { min: 5, max: 5000 });
+    const gate = personalInfoGate(fd, findPersonalInfo(`${title}\n${body}`));
+    if (gate) return gate;
     id = run("INSERT INTO posts (board, user_id, title, body) VALUES (?, ?, ?, ?)", board, user.id, title, body).id;
   } catch (e) {
     return toFormState(e);
@@ -29,6 +32,8 @@ export async function createComment(postId: number, _prev: FormState, fd: FormDa
   try {
     if (!get("SELECT 1 FROM posts WHERE id = ?", postId)) throw new FormError("게시글을 찾을 수 없습니다.");
     const body = text(fd, "body", "댓글", { min: 1, max: 1000 });
+    const gate = personalInfoGate(fd, findPersonalInfo(body));
+    if (gate) return gate;
     run("INSERT INTO comments (post_id, user_id, body) VALUES (?, ?, ?)", postId, user.id, body);
   } catch (e) {
     return toFormState(e);

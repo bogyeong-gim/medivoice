@@ -1,6 +1,20 @@
-export type FormState = { error?: string; ok?: boolean } | undefined;
+/**
+ * error: 등록 실패 이유. ok + message: 성공 안내(같은 화면에 머무를 때).
+ * warnings: 개인정보로 보이는 내용 등 확인이 필요한 점. 작성자가 확인 칸(risk_ok)을 체크하고 다시 보내면 등록된다.
+ */
+export type FormState = { error?: string; ok?: boolean; message?: string; warnings?: string[] } | undefined;
 
 export class FormError extends Error {}
+
+/**
+ * 개인정보로 보이는 내용 검사 결과를 폼 응답으로 바꾼다. 막아야 하면 FormError를 던지고,
+ * 확인이 필요한데 작성자가 아직 확인하지 않았으면 경고 응답을 돌려준다. 문제없으면 null.
+ */
+export function personalInfoGate(fd: FormData, risk: { block: string | null; warnings: string[] }): FormState | null {
+  if (risk.block) throw new FormError(risk.block);
+  if (risk.warnings.length && fd.get("risk_ok") !== "on") return { warnings: risk.warnings };
+  return null;
+}
 
 export function text(
   fd: FormData,

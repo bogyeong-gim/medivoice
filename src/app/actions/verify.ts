@@ -7,6 +7,7 @@ import { get, run, transaction } from "@/lib/db";
 import { choice, FormError, text, toFormState, type FormState } from "@/lib/form";
 import { deleteLicenseFile, saveLicenseFile } from "@/lib/license";
 import { getLicenseCheck } from "@/lib/queries";
+import { logAdmin } from "@/lib/admin-log";
 import { LICENSE_REJECT_REASONS, PROFESSIONS } from "@/lib/constants";
 
 /**
@@ -101,6 +102,7 @@ export async function approveLicense(fd: FormData) {
         check.user_id,
       );
     });
+    logAdmin(admin, "license.approve", "license_check", check.id);
     await deleteLicenseFile(check.file_name);
   }
   done("/admin/verifications");
@@ -132,6 +134,7 @@ export async function rejectLicense(_prev: FormState, fd: FormData): Promise<For
       if (r.changes === 0) return;
       run("UPDATE users SET verify_status = 'rejected' WHERE id = ?", check.user_id);
     });
+    logAdmin(admin, "license.reject", "license_check", check.id);
     await deleteLicenseFile(check.file_name);
   }
   done("/admin/verifications");

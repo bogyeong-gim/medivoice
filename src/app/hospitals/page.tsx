@@ -1,13 +1,63 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, Card, Empty, Select, Stars } from "@/components/ui";
-import { HOSPITAL_TYPES, REGIONS } from "@/lib/constants";
-import { searchHospitals } from "@/lib/queries";
+import { BEST_MIN_RESPONSES, BEST_MIN_SHARE, BEST_TITLES, HOSPITAL_TYPES, REGIONS } from "@/lib/constants";
+import { bestHospitals, searchHospitals, type BestList } from "@/lib/queries";
 import { rating } from "@/lib/format";
 
 export const metadata: Metadata = { title: "병원 리뷰" };
 
 type SP = { q?: string; region?: string; type?: string };
+
+/**
+ * 항목별 '일하기 좋은 곳'. 응답이 충분한 곳만, 좋은 쪽 비율이 높은 순으로 보여준다.
+ * 블라인드의 카테고리별 기업 순위를 참고했지만, 리뷰가 적을 때의 오해와 병원과의 분쟁을 피하려고 나쁜 순위는 만들지 않는다.
+ */
+function BestSection({ lists, region }: { lists: BestList[]; region: string }) {
+  const filled = lists.filter((l) => l.hospitals.length > 0);
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-xl font-bold tracking-tight">일하기 좋은 곳{region ? ` · ${region}` : ""}</h2>
+        <p className="mt-0.5 text-sm text-ink-500">
+          응답이 {BEST_MIN_RESPONSES}명 이상이고, 그중 {Math.round(BEST_MIN_SHARE * 100)}% 이상이 좋다고 답한 곳만 보여요.
+          나쁜 쪽 순위는 만들지 않아요.
+        </p>
+      </div>
+      {filled.length === 0 ? (
+        <Empty>
+          아직 응답이 {BEST_MIN_RESPONSES}명 이상 모인 곳이 없어요. 리뷰가 쌓이면 ‘연차를 자유롭게 쓰는 곳’처럼 항목별로
+          보여 드릴게요.
+        </Empty>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {filled.map((l) => (
+            <Card key={l.key} className="p-5!">
+              <h3 className="font-bold">{BEST_TITLES[l.key]}</h3>
+              <p className="text-[13px] text-ink-500">‘{l.answer}’ 응답 기준</p>
+              <ol className="mt-3 divide-y divide-ink-100">
+                {l.hospitals.map((h, i) => (
+                  <li key={h.id} className="flex items-center gap-3 py-2.5">
+                    <span className="w-4 text-sm font-bold text-brand-700 tabular-nums">{i + 1}</span>
+                    <Link href={`/hospitals/${h.id}#overview`} className="min-w-0 flex-1 hover:underline">
+                      <span className="block truncate font-semibold text-ink-900">{h.name}</span>
+                      <span className="block truncate text-xs text-ink-500">
+                        {h.address ?? h.region} · {h.type}
+                      </span>
+                    </Link>
+                    <span className="shrink-0 text-sm text-ink-700 tabular-nums">
+                      {h.answered}명 중 <b>{h.good}명</b>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default async function HospitalsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -15,6 +65,8 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
   const region = REGIONS.includes(sp.region as never) ? sp.region : "";
   const type = HOSPITAL_TYPES.includes(sp.type as never) ? sp.type : "";
   const hospitals = searchHospitals({ q, region, type });
+  // 검색어 없이 들어왔을 때만 (고른 지역이 있으면 그 지역 안에서)
+  const best = q ? null : bestHospitals({ region, minResponses: BEST_MIN_RESPONSES, minShare: BEST_MIN_SHARE });
 
   return (
     <div className="space-y-5">
@@ -37,6 +89,9 @@ export default async function HospitalsPage({ searchParams }: { searchParams: Pr
         </form>
       </Card>
 
+      {best && <BestSection lists={best} region={region ?? ""} />}
+
+      {best && <h2 className="pt-2 text-xl font-bold tracking-tight">전체 병원·센터</h2>}
       {hospitals.length === 0 ? (
         <Empty>
           검색 결과가 없어요.{" "}

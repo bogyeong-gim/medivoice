@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { readLicenseFile } from "@/lib/license";
 import { getLicenseCheck } from "@/lib/queries";
+import { logAdmin } from "@/lib/admin-log";
 
 /**
  * 운영자 화면에서만 쓰는 면허 사진 보기. 운영자가 아니거나, 이미 확인이 끝난(사진을 지운) 요청이면 404.
@@ -17,6 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   const file = await readLicenseFile(check.file_name);
   if (!file) return notFound();
+  logAdmin(user, "license.view", "license_check", check.id);
 
   return new Response(new Uint8Array(file), {
     headers: {

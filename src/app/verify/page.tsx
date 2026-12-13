@@ -11,7 +11,8 @@ import { logout } from "@/app/actions/auth";
 import { cancelLicense, submitLicense } from "@/app/actions/verify";
 import { isMember, requireLogin } from "@/lib/auth";
 import { latestLicenseCheck } from "@/lib/queries";
-import { formatDate } from "@/lib/format";
+import { formatDate, parseDbDate } from "@/lib/format";
+import { LICENSE_PENDING_DAYS } from "@/lib/constants";
 
 export const metadata: Metadata = { title: "면허 확인" };
 
@@ -60,6 +61,10 @@ export default async function VerifyPage() {
   const last = latestLicenseCheck(user.id);
   const pending = user.verify_status === "pending" && last?.status === "pending" ? last : null;
   const rejected = user.verify_status === "rejected" && last?.status === "rejected" ? last : null;
+  const expired = user.verify_status === "unverified" && last?.status === "expired" ? last : null;
+  const deadline = pending
+    ? formatDate(new Date(parseDbDate(pending.created_at).getTime() + LICENSE_PENDING_DAYS * 86_400_000).toISOString())
+    : null;
 
   return (
     <div className="mx-auto max-w-xl">
@@ -83,6 +88,13 @@ export default async function VerifyPage() {
               <dd className="font-medium">{formatDate(pending.created_at)}</dd>
               <dt className="text-ink-500">올린 사진</dt>
               <dd className="font-medium">운영자만 볼 수 있고, 확인이 끝나면 바로 지워져요</dd>
+              <dt className="text-ink-500">확인 기한</dt>
+              <dd className="font-medium">
+                {deadline}까지
+                <span className="block text-[13px] font-normal text-ink-500">
+                  그때까지 확인하지 못하면 사진을 지우고, 다시 올려 달라고 이 화면에서 알려 드려요.
+                </span>
+              </dd>
             </dl>
             <div className="mt-5 flex flex-wrap gap-2 border-t border-ink-100 pt-4">
               <form action={cancelLicense}>
@@ -103,6 +115,12 @@ export default async function VerifyPage() {
         </div>
       ) : (
         <div className="space-y-5">
+          {expired && (
+            <div role="status" className="rounded-[14px] border border-amber-200 bg-amber-50 px-5 py-4">
+              <p className="font-semibold text-amber-900">{LICENSE_PENDING_DAYS}일 안에 확인하지 못해 올린 사진을 지웠어요</p>
+              <p className="mt-1 text-sm text-amber-900">기다리게 해서 미안해요. 아래에서 다시 올려 주세요.</p>
+            </div>
+          )}
           {rejected && (
             <div role="status" className="rounded-[14px] border border-amber-200 bg-amber-50 px-5 py-4">
               <p className="font-semibold text-amber-900">지난번에 올린 서류로는 확인하지 못했어요</p>
@@ -124,9 +142,14 @@ export default async function VerifyPage() {
         <Link href="/guide#license" className="text-brand-700 hover:underline">
           면허 확인 안내 자세히 보기
         </Link>
-        <form action={logout}>
-          <button className="rounded-lg px-3 py-2 text-ink-600 hover:bg-ink-100">로그아웃</button>
-        </form>
+        <span className="flex items-center gap-1">
+          <Link href="/me/delete" className="rounded-lg px-3 py-2 text-ink-500 hover:bg-ink-100">
+            가입 그만두기
+          </Link>
+          <form action={logout}>
+            <button className="rounded-lg px-3 py-2 text-ink-600 hover:bg-ink-100">로그아웃</button>
+          </form>
+        </span>
       </div>
     </div>
   );

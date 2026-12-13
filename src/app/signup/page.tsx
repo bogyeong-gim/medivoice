@@ -44,10 +44,18 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
           <label className="flex items-start gap-2 text-sm text-ink-600">
             <input type="checkbox" name="agree" className="mt-1" required />
             <span>
+              <Link href="/terms" className="text-brand-700 underline" target="_blank">
+                이용약관
+              </Link>
+              과{" "}
               <Link href="/guide" className="text-brand-700 underline" target="_blank">
                 이용 규칙
               </Link>
-              (환자 정보 게시 금지, 특정인 비방 금지)에 동의합니다.
+              (환자 정보 게시 금지, 특정인 비방 금지)에 동의하고,{" "}
+              <Link href="/privacy" className="text-brand-700 underline" target="_blank">
+                개인정보처리방침
+              </Link>
+              을 읽었어요.
             </span>
           </label>
           <div className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-900">

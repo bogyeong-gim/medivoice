@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getCurrentUser, isMember } from "@/lib/auth";
 import { pendingLicenseCount } from "@/lib/queries";
+import { openReportCount } from "@/lib/reports";
+import { maybeRunRetention } from "@/lib/retention";
 import { LogoMark } from "@/components/Logo";
 import { NavLinks } from "@/components/NavLinks";
 
@@ -11,8 +13,15 @@ const SIGNUP_STATE = {
 } as const;
 
 export default async function Header() {
+  // 모든 페이지에 있는 머리글에서, 한 시간에 한 번 보관 기한 정리를 한다.
+  maybeRunRetention();
   const user = await getCurrentUser();
-  const pendingCount = user?.is_admin ? pendingLicenseCount() : 0;
+  const adminLinks = user?.is_admin
+    ? [
+        { href: "/admin/verifications", label: "면허 확인", count: pendingLicenseCount() },
+        { href: "/admin/reports", label: "신고", count: openReportCount() },
+      ]
+    : [];
   return (
     <header className="sticky top-0 z-10 border-b border-ink-200 bg-white/95 backdrop-blur">
       <div className="container-x flex flex-wrap items-center gap-x-8 gap-y-2 py-3">
@@ -22,19 +31,20 @@ export default async function Header() {
         </Link>
         <NavLinks />
         <div className="ml-auto flex items-center gap-1.5 text-[15px]">
-          {user?.is_admin ? (
+          {adminLinks.map((a) => (
             <Link
-              href="/admin/verifications"
-              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-ink-700 hover:bg-ink-50"
+              key={a.href}
+              href={a.href}
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-ink-700 hover:bg-ink-50"
             >
-              면허 확인
+              {a.label}
               <span
-                className={`min-w-6 rounded-full px-1.5 text-center text-[13px] font-semibold ${pendingCount ? "bg-brand-600 text-white" : "bg-ink-100 text-ink-500"}`}
+                className={`min-w-6 rounded-full px-1.5 text-center text-[13px] font-semibold ${a.count ? "bg-brand-600 text-white" : "bg-ink-100 text-ink-500"}`}
               >
-                {pendingCount}
+                {a.count}
               </span>
             </Link>
-          ) : null}
+          ))}
           {user && isMember(user) ? (
             <Link href="/me" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-ink-700 hover:bg-ink-50">
               <span className="rounded-md bg-ink-100 px-2 py-1 text-[13px] text-ink-700">{user.profession}</span>

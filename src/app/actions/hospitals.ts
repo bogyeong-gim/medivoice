@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { get, run } from "@/lib/db";
-import { choice, FormError, integer, text, toFormState, type FormState } from "@/lib/form";
-import { findProfanity } from "@/lib/moderation";
+import { choice, FormError, integer, personalInfoGate, text, toFormState, type FormState } from "@/lib/form";
+import { findPersonalInfo, findProfanity } from "@/lib/moderation";
 import { HOSPITAL_TYPES, POLICY_FIELDS, RATING_FIELDS, REGIONS, type PolicyKey } from "@/lib/constants";
 
 export async function createHospital(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -63,6 +63,8 @@ export async function createReview(hospitalId: number, _prev: FormState, fd: For
         `욕설·비하 표현(“${bad}”)이 들어 있어 등록할 수 없어요. 익명이어도 모욕적인 표현은 법적 분쟁의 빌미가 될 수 있습니다. 겪은 일을 사실 그대로 적어 주세요.`,
       );
     }
+    const gate = personalInfoGate(fd, findPersonalInfo([title, pros, cons, advice].join("\n")));
+    if (gate) return gate;
     const showProfession = fd.get("hide_profession") === "on" ? 0 : 1;
 
     run(

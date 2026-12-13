@@ -47,9 +47,10 @@ export default async function MePage() {
             <ul className="divide-y divide-ink-100 text-sm">
               {reviews.map((r) => (
                 <li key={r.id} className="py-2">
-                  <Link href={`/hospitals/${r.hospital_id}`} className="hover:text-brand-700">
+                  <Link href={`/hospitals/${r.hospital_id}#review-${r.id}`} className="hover:text-brand-700">
                     <b>{r.hospital_name}</b> — {r.title}
                   </Link>
+                  {r.hidden_at && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-900">신고로 숨김</span>}
                   <span className="ml-2 text-xs text-ink-400">{timeAgo(r.created_at)}</span>
                 </li>
               ))}
@@ -84,12 +85,18 @@ export default async function MePage() {
                 <Link href={`/community/post/${p.id}`} className="hover:text-brand-700">
                   {p.title}
                 </Link>
+                {p.hidden_at && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-900">신고로 숨김</span>}
                 <span className="ml-2 text-xs text-ink-400">{timeAgo(p.created_at)}</span>
               </li>
             ))}
           </ul>
         )}
       </Card>
+      <p className="text-right text-sm">
+        <Link href="/me/delete" className="text-ink-500 hover:text-red-700 hover:underline">
+          회원 탈퇴
+        </Link>
+      </p>
     </div>
   );
 }

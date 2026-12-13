@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   overtime TEXT,
   team_climate TEXT,
   show_profession INTEGER NOT NULL DEFAULT 1,
+  hidden_at TEXT, -- 신고를 받아 운영자가 숨긴 시각 (NULL이면 보임). 자세한 내용은 takedowns
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_reviews_hospital ON reviews(hospital_id);
@@ -108,6 +109,7 @@ CREATE TABLE IF NOT EXISTS posts (
   title TEXT NOT NULL,
   body TEXT NOT NULL,
   views INTEGER NOT NULL DEFAULT 0,
+  hidden_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_posts_board ON posts(board, id DESC);
@@ -117,6 +119,7 @@ CREATE TABLE IF NOT EXISTS comments (
   post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   body TEXT NOT NULL,
+  hidden_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id);
@@ -126,6 +129,57 @@ CREATE TABLE IF NOT EXISTS post_likes (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   PRIMARY KEY (post_id, user_id)
 );
+
+-- 신고. target_type: review | post | comment
+-- 회원 신고는 reporter_id, 회원이 아닌 사람(병원 등)의 권리침해 신고는 reporter_id 없이 contact(연락받을 이메일)를 받는다.
+-- contact는 처리 결과를 알린 뒤 30일이 지나면 지운다 (src/lib/retention.ts).
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY,
+  target_type TEXT NOT NULL,
+  target_id INTEGER NOT NULL,
+  reporter_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL DEFAULT 'member', -- member: 회원 신고 | rights: 권리침해 신고
+  reason TEXT NOT NULL,
+  detail TEXT,
+  contact TEXT,
+  status TEXT NOT NULL DEFAULT 'open', -- open | done
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  resolved_at TEXT,
+  UNIQUE (target_type, target_id, reporter_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status, target_type, target_id);
+
+-- 운영자가 신고를 보고 글을 숨긴 기록(임시조치). 숨긴 뒤 30일(review_by) 안에 다시 보이기나 삭제를 정한다.
+-- 작성자는 그동안 이의를 제기할 수 있다. 삭제하면 글은 지우고 이 기록만 남긴다.
+CREATE TABLE IF NOT EXISTS takedowns (
+  id INTEGER PRIMARY KEY,
+  target_type TEXT NOT NULL,
+  target_id INTEGER NOT NULL,
+  author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'hidden', -- hidden | restored | deleted
+  hidden_at TEXT NOT NULL DEFAULT (datetime('now')),
+  review_by TEXT NOT NULL,
+  objection TEXT,
+  objection_at TEXT,
+  decided_at TEXT,
+  decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_takedowns_target ON takedowns(target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_takedowns_status ON takedowns(status, review_by);
+
+-- 운영자 작업 기록. 개인정보(면허 사진 등)를 다루는 운영자의 접속·처리 기록을 남긴다 (개인정보의 안전성 확보조치 기준).
+-- 회원 쪽 기록이 아니라 운영자 쪽 기록이다. 운영자 계정이 지워져도 남도록 외래 키 없이 닉네임도 함께 적는다.
+CREATE TABLE IF NOT EXISTS admin_log (
+  id INTEGER PRIMARY KEY,
+  admin_id INTEGER NOT NULL,
+  admin_name TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target_type TEXT,
+  target_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_admin_log_created ON admin_log(created_at);
 `;
 
 export function defaultDbPath() {
@@ -152,6 +206,10 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   // 면허 확인 기능보다 먼저 만든 계정은 '제출 전'으로 시작해 면허 확인을 거쳐야 한다.
   ["users", "verify_status", "verify_status TEXT NOT NULL DEFAULT 'unverified'"],
   ["users", "verified_at", "verified_at TEXT"],
+  // 신고를 받아 숨긴 글
+  ["reviews", "hidden_at", "hidden_at TEXT"],
+  ["posts", "hidden_at", "hidden_at TEXT"],
+  ["comments", "hidden_at", "hidden_at TEXT"],
 ];
 
 function migrate(db: DatabaseSync) {

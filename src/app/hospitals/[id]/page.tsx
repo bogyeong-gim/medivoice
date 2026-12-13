@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { Badge, Card, Empty, LockedNotice, Stars } from "@/components/ui";
 import { PERCENT_MIN, PolicyChip, PolicyRow, policyHeadline, shareText, ToneDot } from "@/components/Policy";
 import { averageWageRatio, BenefitSummaryList, WageNote, WageRatio } from "@/components/Salary";
-import { getCurrentUser, hasContributed } from "@/lib/auth";
+import { HiddenNotice, ReportMenu } from "@/components/Moderation";
+import { getCurrentUser, hasContributed, isMember } from "@/lib/auth";
 import {
   benefitSummary,
   getHospital,
@@ -74,11 +75,15 @@ export default async function HospitalPage({ params }: Props) {
   if (!hospital) notFound();
 
   const user = await getCurrentUser();
+  const member = isMember(user);
   const unlocked = user ? hasContributed(user.id) : false;
   const reviewed = user ? hasReviewed(hospital.id, user.id) : false;
   const summary = getRatingSummary(hospital.id);
   const policies = getPolicySummary(hospital.id);
-  const reviews = listReviews(hospital.id);
+  const allReviews = listReviews(hospital.id, user?.id ?? 0);
+  // 신고로 숨긴 리뷰는 개수·열람 제한에서 빼고, 목록 끝에 숨겼다는 안내만 남긴다.
+  const reviews = allReviews.filter((r) => !r.hidden_at);
+  const hiddenReviews = allReviews.filter((r) => r.hidden_at);
   const salaries = listHospitalSalaries(hospital.id);
   const benefits = benefitSummary(salaries);
   const visibleReviews = unlocked ? reviews : reviews.slice(0, FREE_REVIEWS);
@@ -337,7 +342,11 @@ export default async function HospitalPage({ params }: Props) {
                 {visibleReviews.map((r) => {
                   const answers = reviewPolicies(r);
                   return (
-                    <article key={r.id} className="rounded-[14px] border border-ink-200 bg-white p-5 sm:p-6">
+                    <article
+                      key={r.id}
+                      id={`review-${r.id}`}
+                      className="scroll-mt-20 rounded-[14px] border border-ink-200 bg-white p-5 sm:p-6"
+                    >
                       <div className="flex flex-wrap items-center gap-2">
                         <Stars value={r.rating_overall} size="md" />
                         <span className="mr-1 text-[15px] font-bold tabular-nums">{r.rating_overall.toFixed(1)}</span>
@@ -372,6 +381,9 @@ export default async function HospitalPage({ params }: Props) {
                           </div>
                         )}
                       </dl>
+                      <div className="mt-4 flex justify-end border-t border-ink-100 pt-3">
+                        <ReportMenu type="review" id={r.id} viewer={r.is_mine ? "author" : member ? "member" : "guest"} />
+                      </div>
                     </article>
                   );
                 })}
@@ -394,6 +406,11 @@ export default async function HospitalPage({ params }: Props) {
                 )}
               </>
             )}
+            {hiddenReviews.map((r) => (
+              <div key={r.id} id={`review-${r.id}`} className="scroll-mt-20">
+                <HiddenNotice type="review" id={r.id} hiddenAt={r.hidden_at!} isAuthor={!!r.is_mine} />
+              </div>
+            ))}
           </section>
         </div>
 

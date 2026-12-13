@@ -9,6 +9,7 @@
     "start": "next start",
     "seed": "node scripts/seed.mts",
     "admin": "node scripts/admin.mts",
+    "cleanup": "node scripts/cleanup.mts",
     "typecheck": "tsc --noEmit"
   },
   "engines": {

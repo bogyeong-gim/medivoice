@@ -19,7 +19,20 @@ if (process.argv.includes("--reset")) {
 const db = openDb(dbPath);
 if (clearInPlace) {
   db.exec("PRAGMA foreign_keys = OFF");
-  for (const t of ["post_likes", "comments", "posts", "salaries", "reviews", "hospitals", "license_checks", "sessions", "users"]) {
+  for (const t of [
+    "post_likes",
+    "comments",
+    "posts",
+    "salaries",
+    "reviews",
+    "hospitals",
+    "license_checks",
+    "reports",
+    "takedowns",
+    "admin_log",
+    "sessions",
+    "users",
+  ]) {
     db.exec(`DELETE FROM ${t}`);
   }
   db.exec("PRAGMA foreign_keys = ON");

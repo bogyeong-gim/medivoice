@@ -1,8 +1,11 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createSession, destroySession } from "@/lib/auth";
-import { get, run } from "@/lib/db";
+import { createSession, destroySession, requireLogin } from "@/lib/auth";
+import { all, get, run, transaction } from "@/lib/db";
+import { closeRecordsOfUser } from "@/lib/reports";
+import { deleteLicenseFile } from "@/lib/license";
 import { choice, FormError, integer, safeNext, text, toFormState, type FormState } from "@/lib/form";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { PROFESSIONS, REGIONS } from "@/lib/constants";
@@ -58,4 +61,38 @@ export async function login(_prev: FormState, fd: FormData): Promise<FormState> 
 export async function logout() {
   await destroySession();
   redirect("/");
+}
+
+/**
+ * 회원 탈퇴. 계정과 함께 리뷰·연봉·글·댓글·좋아요·면허 확인 기록을 모두 지운다 (되돌릴 수 없음).
+ * 확인을 기다리던 면허 사진도 함께 지운다. 비밀번호를 다시 받아 본인인지 확인한다.
+ */
+export async function deleteAccount(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireLogin("/me/delete");
+  try {
+    const row = get<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = ?", user.id);
+    if (!row || !verifyPassword(String(fd.get("password") ?? ""), row.password_hash)) {
+      throw new FormError("비밀번호가 올바르지 않습니다.");
+    }
+    if (fd.get("confirm") !== "on") throw new FormError("지워지는 내용을 확인했다고 체크해 주세요.");
+    if (user.is_admin && (get<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1")?.n ?? 0) <= 1) {
+      throw new FormError("마지막 운영자는 탈퇴할 수 없어요. 다른 운영자를 먼저 정해 주세요 (npm run admin).");
+    }
+    const files = all<{ file_name: string }>(
+      "SELECT file_name FROM license_checks WHERE user_id = ? AND file_name IS NOT NULL",
+      user.id,
+    );
+    // 외래 키(ON DELETE CASCADE)로 세션·리뷰·연봉·글·댓글·좋아요·면허 확인 기록이 함께 지워진다.
+    // 지워질 글에 걸린 신고·숨김 기록은 먼저 닫는다 (지운 글 번호가 새 글에 다시 쓰일 수 있어서).
+    transaction(() => {
+      closeRecordsOfUser(user.id);
+      run("DELETE FROM users WHERE id = ?", user.id);
+    });
+    for (const f of files) await deleteLicenseFile(f.file_name);
+  } catch (e) {
+    return toFormState(e);
+  }
+  await destroySession();
+  revalidatePath("/", "layout");
+  redirect("/goodbye");
 }

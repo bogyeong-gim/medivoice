@@ -196,3 +196,55 @@ export const LICENSE_REJECT_REASONS = [
   "면허(자격)를 확인할 수 있는 서류가 아니에요.",
   "이름이나 면허번호가 가려져 있어요. 주민등록번호만 가리고 다시 올려 주세요.",
 ] as const;
+
+// ---------- 신고·임시조치 ----------
+
+export type ReportTarget = "review" | "post" | "comment";
+export const REPORT_TARGET_LABEL: Record<ReportTarget, string> = { review: "리뷰", post: "글", comment: "댓글" };
+
+/** 회원 신고 이유. 운영자가 숨길 때도 이 중에서 골라 작성자에게 보여 준다. */
+export const REPORT_REASONS = [
+  "환자 정보나 개인정보가 드러나요",
+  "특정인을 비방하거나 욕설이 있어요",
+  "사실과 다른 내용으로 보여요",
+  "광고·홍보예요",
+  "주제와 맞지 않아요",
+] as const;
+
+/** 회원이 아닌 사람(병원·기관 등)의 권리침해 신고 이유 */
+export const RIGHTS_REASONS = [
+  "사실과 다른 내용으로 명예가 훼손됐어요",
+  "사생활이나 개인정보가 드러났어요",
+  "그 밖의 권리침해",
+] as const;
+
+/** 숨긴 글을 다시 보이거나 지울지 정하는 기한 (임시조치 최대 기간) */
+export const TAKEDOWN_DAYS = 30;
+
+// ---------- 보관 기한 (src/lib/retention.ts, 개인정보처리방침과 같아야 한다) ----------
+
+/** 운영자가 이 기간 안에 확인하지 못한 면허 사진은 지우고 다시 올려 달라고 안내한다. */
+export const LICENSE_PENDING_DAYS = 7;
+/** 면허 확인을 마치지 않은 계정(제출 전·반려)은 마지막 활동 뒤 이 기간이 지나면 지운다. */
+export const UNFINISHED_ACCOUNT_DAYS = 30;
+/** 권리침해 신고자의 연락처는 처리 뒤 이 기간이 지나면 지운다. */
+export const RIGHTS_CONTACT_DAYS = 30;
+/** 처리가 끝난 신고와 숨김 처리 기록은 이 기간이 지나면 지운다. */
+export const MODERATION_RECORD_DAYS = 365;
+/** 운영자 작업 기록 보관 기간 (법정 최소 1년, 경우에 따라 2년이라 2년으로 둔다) */
+export const ADMIN_LOG_DAYS = 730;
+
+// ---------- 일하기 좋은 병원 목록 ----------
+
+/** 이 수 이상 답한 병원만 목록에 넣는다 (근무 제도 분포를 비율로 보여주는 기준과 같다). */
+export const BEST_MIN_RESPONSES = 5;
+/** 좋은 쪽 응답이 이 비율 이상인 병원만. 나쁜 쪽 순위는 만들지 않는다. */
+export const BEST_MIN_SHARE = 0.6;
+/** 목록 제목. recommend는 '동료에게 추천', 나머지는 POLICY_FIELDS의 좋은 쪽 답 */
+export const BEST_TITLES: Record<"recommend" | PolicyKey, string> = {
+  recommend: "동료에게 추천하는 곳",
+  team_climate: "동료끼리 서로 돕는 곳",
+  leave_usage: "연차를 자유롭게 쓰는 곳",
+  parental_leave: "육아휴직을 실제로 쓰는 곳",
+  overtime: "대부분 정시에 퇴근하는 곳",
+};

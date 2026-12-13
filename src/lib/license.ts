@@ -2,7 +2,6 @@ import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { all } from "./db";
 import { LICENSE_MAX_BYTES } from "./constants";
 import { FormError } from "./form";
 import { defaultLicenseUploadDir } from "./schema";
@@ -10,7 +9,7 @@ import { defaultLicenseUploadDir } from "./schema";
 /**
  * 면허 사진 임시 보관함. 웹에서 바로 열 수 없는 곳(data/ 아래, git 제외)에 두고,
  * 운영자 화면에서만 /admin/verifications/[id]/file 을 거쳐 본다.
- * 승인·반려·취소하면 바로 지운다.
+ * 승인·반려·취소하면 바로 지운다. 기한이 지났거나 남은 파일은 retention-core.ts가 정리한다.
  */
 const UPLOAD_DIR = defaultLicenseUploadDir();
 
@@ -56,30 +55,3 @@ export async function deleteLicenseFile(fileName: string | null | undefined) {
   await fs.rm(filePath(fileName), { force: true });
 }
 
-/**
- * 확인 중(pending)인 요청에 걸려 있지 않은 파일을 모두 지운다.
- * 승인·반려 뒤 삭제가 실패했거나, 저장 직후 DB 기록이 실패해 남은 파일까지 정리한다.
- */
-export async function purgeOrphanLicenseFiles() {
-  let names: string[];
-  try {
-    names = await fs.readdir(UPLOAD_DIR);
-  } catch {
-    return;
-  }
-  const keep = new Set(
-    all<{ file_name: string }>("SELECT file_name FROM license_checks WHERE status = 'pending' AND file_name IS NOT NULL").map(
-      (r) => r.file_name,
-    ),
-  );
-  // 방금 저장하고 아직 DB에 적기 전인 파일은 건드리지 않도록 10분 지난 것만 지운다.
-  const cutoff = Date.now() - 10 * 60 * 1000;
-  await Promise.all(
-    names
-      .filter((n) => FILE_NAME.test(n) && !keep.has(n))
-      .map(async (n) => {
-        const stat = await fs.stat(filePath(n)).catch(() => null);
-        if (stat && stat.mtimeMs < cutoff) await deleteLicenseFile(n);
-      }),
-  );
-}

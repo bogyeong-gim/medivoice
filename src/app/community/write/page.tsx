@@ -13,11 +13,15 @@ export default async function WritePage({ searchParams }: { searchParams: Promis
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-1 text-2xl font-bold">글쓰기</h1>
-      <p className="mb-5 text-sm text-ink-500">
+      <p className="mb-3 text-sm text-ink-500">
         <b>
           {user.profession} · {user.nickname}
         </b>{" "}
         으로 게시됩니다. 환자 정보와 특정인 신상은 절대 쓰지 마세요.
+      </p>
+      <p className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        커뮤니티 글에는 닉네임이 보여요. 같은 닉네임으로 쓴 글을 모아 보면 근무지나 누구인지 짐작될 수 있어요. 병원 리뷰에
+        쓴 이야기와 겹치는 구체적인 일(날짜, 사건, 인원 등)은 여기서는 피해 주세요.
       </p>
       <Card>
         <ActionForm action={createPost} submitLabel="등록">
