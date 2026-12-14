@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   profession TEXT NOT NULL,
   status TEXT NOT NULL,
+  -- 항목 5개의 평균(소수 첫째 자리, 예: 3.4). INTEGER 칼럼이어도 SQLite는 소수를 그대로 저장한다.
   rating_overall INTEGER NOT NULL CHECK (rating_overall BETWEEN 1 AND 5),
   rating_pay INTEGER NOT NULL CHECK (rating_pay BETWEEN 1 AND 5),
   rating_worklife INTEGER NOT NULL CHECK (rating_worklife BETWEEN 1 AND 5),

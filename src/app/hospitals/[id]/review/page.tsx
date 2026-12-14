@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import ActionForm from "@/components/ActionForm";
+import RatingTotal from "@/components/RatingTotal";
 import { Card, ChoiceInput, Field, StarInput } from "@/components/ui";
 import { SafeWritingTips } from "@/components/SafeWriting";
 import { createReview } from "@/app/actions/hospitals";
@@ -49,12 +50,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             </div>
           </Field>
 
-          <div className="space-y-3 rounded-xl bg-ink-50 p-4">
-            <StarInput name="rating_overall" label="총점" />
+          <RatingTotal>
             {RATING_FIELDS.map((f) => (
               <StarInput key={f.key} name={f.key} label={f.label} />
             ))}
-          </div>
+          </RatingTotal>
 
           <div className="space-y-4 rounded-xl bg-ink-50 p-4">
             <div>

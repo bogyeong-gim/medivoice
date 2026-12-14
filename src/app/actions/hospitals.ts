@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { get, run } from "@/lib/db";
 import { choice, FormError, integer, personalInfoGate, text, toFormState, type FormState } from "@/lib/form";
 import { findPersonalInfo, findProfanity } from "@/lib/moderation";
-import { HOSPITAL_TYPES, POLICY_FIELDS, RATING_FIELDS, REGIONS, type PolicyKey } from "@/lib/constants";
+import { HOSPITAL_TYPES, overallRating, POLICY_FIELDS, RATING_FIELDS, REGIONS, type PolicyKey } from "@/lib/constants";
 
 export async function createHospital(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser("/hospitals/new");
@@ -45,12 +45,11 @@ export async function createReview(hospitalId: number, _prev: FormState, fd: For
       throw new FormError("이 병원에는 이미 리뷰를 작성했습니다.");
     }
     const status = choice(fd, "status", "재직 상태", ["재직 중", "퇴사"] as const);
-    const ratings = {
-      rating_overall: integer(fd, "rating_overall", "총점", { min: 1, max: 5 })!,
-      ...Object.fromEntries(
-        RATING_FIELDS.map((f) => [f.key, integer(fd, f.key, f.label, { min: 1, max: 5 })!]),
-      ),
-    } as Record<string, number>;
+    const items = Object.fromEntries(
+      RATING_FIELDS.map((f) => [f.key, integer(fd, f.key, f.label, { min: 1, max: 5 })!]),
+    ) as Record<string, number>;
+    // 총점은 작성자가 고르지 않고 항목별 점수의 평균으로 정한다.
+    const ratings: Record<string, number> = { ...items, rating_overall: overallRating(Object.values(items)) };
     const policy = Object.fromEntries(
       POLICY_FIELDS.map((f) => [f.key, choice(fd, f.key, f.label, f.options.map((o) => o.value))]),
     ) as Record<PolicyKey, string>;

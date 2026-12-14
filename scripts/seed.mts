@@ -3,6 +3,7 @@
 import { dbConfig, openDb, type Param, type Q } from "../src/lib/sql.ts";
 import { licenseStore } from "../src/lib/license-store.ts";
 import { hashPassword } from "../src/lib/password.ts";
+import { overallRating } from "../src/lib/constants.ts";
 
 // 운영 DB(Turso)에 예시 데이터를 넣거나 지우는 사고를 막는다.
 const where = dbConfig().url;
@@ -133,7 +134,9 @@ await transaction(async (tx) => {
       "4대보험 가입이 되는 계약 형태를 검토해 주셨으면 합니다."],
   ];
   for (const [i, [h, u, status, r, title, pros, cons, advice]] of reviews.entries()) {
-    await insertReview(hospitalIds[h], userIds[u], users[u][1], status, ...r, title, pros, cons, advice, ...reviewExtras[i]);
+    // r = [총점 자리, 항목 5개]. 총점은 실제 작성과 같이 항목 평균으로 다시 계산한다.
+    const items = r.slice(1);
+    await insertReview(hospitalIds[h], userIds[u], users[u][1], status, overallRating(items), ...items, title, pros, cons, advice, ...reviewExtras[i]);
   }
 
   const insertSalary = stmt(

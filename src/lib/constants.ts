@@ -57,6 +57,15 @@ export const RATING_FIELDS = [
   { key: "rating_management", label: "원장·경영진" },
 ] as const;
 
+/**
+ * 리뷰 총점 = 항목별 점수(RATING_FIELDS)의 평균, 소수 첫째 자리까지.
+ * 작성자가 따로 고르지 않고 자동으로 정해진다. 작성 화면의 미리보기와 서버 저장이 같은 계산을 쓴다.
+ */
+export function overallRating(scores: readonly number[]): number {
+  const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+  return Math.round(avg * 10) / 10;
+}
+
 /** good: 긍정, warn: 주의, bad: 부정, unknown: 모름 */
 export type PolicyTone = "good" | "warn" | "bad" | "unknown";
 
